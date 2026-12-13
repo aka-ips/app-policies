@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>クレーンV2 A案 G1 物理機構試験場</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <p class="eyebrow">クレーン 案2 / 3手で遊ぶ（案1＝第15回 直し2 の写し）</p>
+        <h1>リングと3本フックの台 物理試験場</h1>
+      </div>
+      <div class="views" aria-label="視点">
+        <button type="button" data-view="front" class="selected">正面</button>
+        <button type="button" data-view="side">側面</button>
+        <button type="button" data-view="top">上面</button>
+        <button type="button" data-view="photo">写真の向き</button>
+      </div>
+    </header>
+
+    <section class="stage" aria-label="物理試験画面">
+      <canvas id="scene"></canvas>
+      <aside class="readout" aria-live="polite">
+        <span id="physics">0 step</span>
+        <strong id="outcome">無接触</strong>
+        <span id="contact">接触 0件</span>
+        <span id="force">実接触 0点 / 最大 0.000 N</span>
+        <span id="speed">速さ 0.000 m/s</span>
+        <span id="thread">フックは輪の外</span>
+        <span id="chain"></span>
+        <span id="prize"></span>
+        <span id="lift">台の浮き 0.0 mm</span>
+        <strong id="lift-signal">持ち上げ: まだ</strong>
+        <span id="depth">最大めり込み 0.00 mm</span>
+        <span id="energy-audit">監査未確定</span>
+      </aside>
+      <div id="success-banner" hidden>持ち上げ成功！</div>
+      <div class="legend">
+        <span><i class="ring-dot"></i>動的リング</span>
+        <span><i class="hook-dot"></i><span id="hook-label">台とフック3本（動く）</span></span>
+        <span><i class="contact-dot"></i>接触中は赤く光る</span>
+      </div>
+    </section>
+
+    <section class="controls" aria-label="通常操作">
+      <p id="guide">ボタンを押している間だけ動きます。離すと止まります。</p>
+      <div class="control-grid">
+        <button type="button" data-control="left" aria-pressed="false">← 左</button>
+        <button type="button" data-control="right" aria-pressed="false">右 →</button>
+        <button type="button" data-control="forward" aria-pressed="false">前へ</button>
+        <button type="button" data-control="back" aria-pressed="false">後ろへ</button>
+        <button type="button" data-control="down" aria-pressed="false">↓ 下げる</button>
+        <button type="button" data-control="up" aria-pressed="false">↑ 上げる</button>
+        <button type="button" id="reset">初期位置へ戻す</button>
+      </div>
+      <details>
+        <summary>接触ログ</summary>
+        <pre id="events">まだ接触していません。</pre>
+      </details>
+    </section>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
