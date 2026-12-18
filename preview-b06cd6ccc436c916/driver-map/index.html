@@ -184,7 +184,7 @@ function onFix(lat,lon,hd,speed){
   if(hd!=null&&!isNaN(hd)&&hd>=0&&(speed==null||speed>1.5))heading=hd;
   else if(lastFix){const m=distKm(lastFix.lat,lastFix.lon,lat,lon)*1000;if(m>=30){heading=bearing(lastFix.lat,lastFix.lon,lat,lon);lastFix={lat,lon};}}
   if(!lastFix)lastFix={lat,lon};
-  pos={lat,lon};render();
+  pos={lat,lon};$('top').textContent='⬆ 進む向き';render();
 }
 function fail(e){$('top').textContent=e&&e.code===1?'📍 位置の許可が ありません':'📍 位置が わかりません';}
 async function begin(isDemo){
