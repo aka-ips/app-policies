@@ -26,7 +26,7 @@ html,body{margin:0;height:100%;background:#fff6e5;color:#4a3b2a;font-family:"Hir
 #badges{display:flex;justify-content:center;gap:10px;margin-top:4px}
 .tag{border-radius:18px;padding:5px 14px;font-size:20px;font-weight:900;box-shadow:0 3px 0 rgba(0,0,0,.12)}
 .ok{background:#a8e6cf;color:#1f5c42}.un{background:#ffe08a;color:#6b5200}.wh{background:#fff;color:#4a3b2a}
-#spacer{flex:1}
+#spacer{flex:1;pointer-events:none}
 #next{background:#fff;border:3px solid #f7c59f;border-radius:20px;min-height:54px;display:flex;align-items:center;justify-content:center;gap:12px;font-size:21px;font-weight:800}
 #kinds{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
 .k{height:80px;border-radius:26px;background:#fff;border:3px solid #f7c59f;font-size:42px;box-shadow:0 5px 0 #f1b98c;font-family:inherit}
@@ -86,7 +86,7 @@ function openNow(h,now){
 }
 function hoursKey(p){const o=openNow(p[5],new Date());return /^24\/7$/.test((p[5]||'').trim())?'24h':o===true?'open':'unk';}
 const hoursTag=p=>({'24h':'<span class="tag wh">🕒 24h</span>',open:'<span class="tag wh">🕒 OK</span>',unk:'<span class="tag wh">🕒 ？</span>'})[hoursKey(p)];
-const hoursSay=p=>({'24h':'24時間。',open:'',unk:'時間は、未確認。'})[hoursKey(p)];
+const hoursSay=p=>({'24h':'24時間。',open:'いま、あいています。',unk:'時間は、未確認。'})[hoursKey(p)];
 const truckTag=p=>p[4]?'<span class="tag ok">🚚 OK</span>':'<span class="tag un">🚚 ？</span>';
 const pid=p=>p[0]+','+p[1];
 
@@ -120,7 +120,7 @@ const ARROW={
 const ASTYLE='<style>.o{stroke:#fff;stroke-width:32;stroke-linecap:round;stroke-linejoin:round;fill:#fff}.i{stroke:#2f3e5c;stroke-width:20;stroke-linecap:round;stroke-linejoin:round;fill:none}.f{fill:#2f3e5c}</style>';
 const sideWord=r=>Math.abs(r)<=20?'まっすぐ':Math.abs(r)>100?'うしろ':r<0?'ひだり':'みぎ';
 const distText=d=>d<1?Math.round(d*100)*10+'<small> m</small>':d.toFixed(1)+'<small> km</small>';
-const distSay=d=>d<1?Math.max(50,Math.round(d*20)*50)+'メートル':(d<10?d.toFixed(1).replace('.0',''):Math.round(d))+'キロ';
+const distSay=d=>d<1?Math.max(10,Math.round(d*100)*10)+'メートル':(d<10?d.toFixed(1).replace('.0',''):Math.round(d))+'キロ';
 const miniArrow=r=>({up:'⬆',right:'➡',left:'⬅',back:'⬇'})[arrowKey(r)];
 
 function sentence(c){const s=sideWord(c.r);
@@ -209,6 +209,6 @@ $('go').onclick=()=>begin(false); $('demo').onclick=()=>begin(true); $('close').
 $('big').onclick=()=>{const c=pick()[0];if(c)openCard(c);};
 document.querySelectorAll('.k').forEach(b=>b.onclick=()=>{kind=+b.dataset.k;document.querySelectorAll('.k').forEach(x=>x.classList.toggle('on',x===b));target=null;locked=null;render();});
 initMap();
-fetch('data.json').then(r=>r.json()).then(d=>{places=d;if(/[?&]demo/.test(location.search))begin(true);}).catch(()=>{$('top').textContent='データを 読めません';});
+fetch('data.json').then(r=>r.json()).then(d=>{places=d;if(/[?&]demo/.test(location.search))begin(true);}).catch(()=>{$('top').textContent='データを 読めません';$('hint').textContent='データを 読めません。電波の ある所で もういちど';$('hint').style.color='#a32d2d';});
 </script>
 </body></html>
