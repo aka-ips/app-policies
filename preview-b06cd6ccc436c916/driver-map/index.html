@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="robots" content="noindex,nofollow">
-<title>ドライバー地図 試作 第3版</title>
+<title>ドライバー地図 試作3.3</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -175,10 +175,13 @@ function render(){
 function openCard(c){
   $('c-ico').textContent=ICON[c.p[2]];$('c-nm').textContent=c.p[3]||KIND[c.p[2]];$('c-d').innerHTML=distText(c.d);
   $('c-tags').innerHTML=(c.p[4]?'<span class="tag ok">🚚 大型OK</span>':'<span class="tag un">🚚 大型は未確認</span>')+({'24h':'<span class="tag wh">🕒 24時間</span>',open:'<span class="tag wh">🕒 いま あいている</span>',unk:'<span class="tag wh">🕒 時間は未確認</span>'})[hoursKey(c.p)];
-  $('dim').style.display=$('card').style.display='block'; $('gobtn').onclick=()=>{locked=pid(c.p);target=null;closeCard();render();};
+  $('dim').style.display=$('card').style.display='block'; $('gobtn').onclick=()=>{locked=pid(c.p);target=null;closeCard();render();openNavi(c.p);};
   say(sentence(c));
 }
 function closeCard(){$('dim').style.display=$('card').style.display='none';}
+// Google マップを開いて道案内（アプリが入っていればアプリ、無ければブラウザの Google マップ）
+function naviUrl(p){return 'https://www.google.com/maps/dir/?api=1&destination='+p[0]+','+p[1]+'&travelmode=driving';}
+function openNavi(p){const u=naviUrl(p);say('グーグルマップで、案内します。');const w=window.open(u,'_blank');if(!w)location.href=u;}
 
 function onFix(lat,lon,hd,speed){
   if(hd!=null&&!isNaN(hd)&&hd>=0&&(speed==null||speed>1.5))heading=hd;
