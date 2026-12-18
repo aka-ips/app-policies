@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="robots" content="noindex,nofollow">
-<title>ドライバー地図 試作3.3</title>
+<title>ドライバー地図 試作3.4</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -27,6 +27,9 @@ html,body{margin:0;height:100%;background:#fff6e5;color:#4a3b2a;font-family:"Hir
 .tag{border-radius:18px;padding:5px 14px;font-size:20px;font-weight:900;box-shadow:0 3px 0 rgba(0,0,0,.12)}
 .ok{background:#a8e6cf;color:#1f5c42}.un{background:#ffe08a;color:#6b5200}.wh{background:#fff;color:#4a3b2a}
 #spacer{flex:1;pointer-events:none}
+.lbl{position:absolute;left:50%;top:52px;transform:translateX(-50%);background:#fff;color:#2f3e5c;border-radius:7px;padding:1px 5px;font-size:12px;line-height:1.2;font-weight:900;text-align:center;white-space:nowrap;box-shadow:0 2px 0 rgba(0,0,0,.18);pointer-events:none}
+.lbl.o{background:#fff8e8;color:#6b5200;font-weight:700}
+#edge{display:none;position:absolute;transform:translate(-50%,-50%);background:#fff8e8;border:3px solid #f7c59f;border-radius:20px;padding:6px 12px;font-size:19px;font-weight:900;color:#6b5200;white-space:nowrap;box-shadow:0 3px 0 rgba(0,0,0,.15);z-index:5}
 #next{background:#fff;border:3px solid #f7c59f;border-radius:20px;min-height:54px;display:flex;align-items:center;justify-content:center;gap:12px;font-size:21px;font-weight:800}
 #kinds{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
 .k{height:80px;border-radius:26px;background:#fff;border:3px solid #f7c59f;font-size:42px;box-shadow:0 5px 0 #f1b98c;font-family:inherit}
@@ -56,7 +59,7 @@ html,body{margin:0;height:100%;background:#fff6e5;color:#4a3b2a;font-family:"Hir
  <div id="spacer"></div>
  <div id="next"></div>
  <div id="kinds"><button class="k on" data-k="0">🚻</button><button class="k" data-k="1">♨️</button></div>
- <div id="src">地図：国土地理院 ／ 場所：© OpenStreetMap contributors・公式情報 ／ 距離は直線のめやす</div>
+ <div id="edge"></div><div id="src">地図：国土地理院 ／ 場所：© OpenStreetMap contributors・公式情報 ／ 距離は直線のめやす</div>
 </div>
 <div id="start">
  <svg width="200" height="105" viewBox="0 0 150 78"><rect x="8" y="22" width="80" height="40" rx="8" fill="#ffb27a"/><rect x="88" y="34" width="44" height="28" rx="8" fill="#ff8a5c"/><rect x="96" y="40" width="22" height="14" rx="4" fill="#dff5ff"/><circle cx="30" cy="66" r="10" fill="#4a3b2a"/><circle cx="30" cy="66" r="4" fill="#fff"/><circle cx="110" cy="66" r="10" fill="#4a3b2a"/><circle cx="110" cy="66" r="4" fill="#fff"/><circle cx="34" cy="40" r="4" fill="#4a3b2a"/><circle cx="62" cy="40" r="4" fill="#4a3b2a"/><path d="M36 50 Q48 60 60 50" stroke="#4a3b2a" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
@@ -89,12 +92,15 @@ const hoursTag=p=>({'24h':'<span class="tag wh">🕒 24h</span>',open:'<span cla
 const hoursSay=p=>({'24h':'24時間。',open:'いま、あいています。',unk:'時間は、未確認。'})[hoursKey(p)];
 const truckTag=p=>p[4]?'<span class="tag ok">🚚 OK</span>':'<span class="tag un">🚚 ？</span>';
 const pid=p=>p[0]+','+p[1];
+const distShort=d=>d<1?Math.max(10,Math.round(d*100)*10)+'m':(d<10?d.toFixed(1):Math.round(d))+'km';
+const nameShort=p=>{const n=(p[3]||'').replace(/^公衆/,'');return n.length>7?n.slice(0,7)+'…':n;};
 
-function candidates(){
+function candidates(k){
+  if(k==null)k=kind;
   if(!pos)return [];
   const now=new Date(), list=[];
   for(const p of places){
-    if(p[2]!==kind)continue;
+    if(p[2]!==k)continue;
     if(Math.abs(p[0]-pos.lat)>0.35||Math.abs(p[1]-pos.lon)>0.35)continue;
     if(openNow(p[5],now)===false)continue;
     const d=distKm(pos.lat,pos.lon,p[0],p[1]); if(d>30)continue;
@@ -139,6 +145,21 @@ function initMap(){
   carM=L.marker([35.68,139.76],{icon:L.divIcon({className:'',iconSize:[80,80],iconAnchor:[40,40],html:'<div class="car"><svg viewBox="-40 -40 80 80" width="80" height="80"><circle r="38" fill="#ff8a5c" opacity=".22"/><circle r="26" fill="#fff"/><path d="M0 -22 L17 17 L0 8 L-17 17 Z" fill="#ff8a5c" stroke="#2f3e5c" stroke-width="3" stroke-linejoin="round"/></svg></div>'}),interactive:false,zIndexOffset:1000}).addTo(map);
 }
 function pinHtml(p,t){return '<div class="pin'+(t?' t':'')+'"><svg viewBox="0 0 44 52"><path d="M22 51 C4 30 2 18 8 9 C14 0 30 0 36 9 C42 18 40 30 22 51 Z" fill="'+(p[4]?'#1f5c42':'#2f3e5c')+'"/><circle cx="22" cy="17" r="13" fill="#fff"/><text x="22" y="24" text-anchor="middle" font-size="18">'+ICON[p[2]]+'</text></svg></div>';}
+function edgeChip(c){
+  const e=$('edge'); if(!c){e.style.display='none';return;}
+  const pt=map.latLngToContainerPoint([c.p[0],c.p[1]]), cp=map.latLngToContainerPoint([pos.lat,pos.lon]);
+  // 地図は回っているので、車からの画面上の向きは相対方位 r で出す
+  const W=window.innerWidth, H=window.innerHeight, ahead=Math.max(60,H/2-250);
+  const cx=W/2, cy=H/2+ahead, dx=Math.sin(rad(c.r)), dy=-Math.cos(rad(c.r));
+  const dpx=Math.hypot(pt.x-cp.x,pt.y-cp.y);
+  const left=90,right=W-90,top=120,bottom=H-330;
+  let t=1e9; if(dx>0)t=Math.min(t,(right-cx)/dx); if(dx<0)t=Math.min(t,(left-cx)/dx); if(dy<0)t=Math.min(t,(top-cy)/dy); if(dy>0)t=Math.min(t,(bottom-cy)/dy);
+  if(dpx<t-40){e.style.display='none';return;}  // 画面の中に見えている
+  const x=cx+dx*t, y=cy+dy*t;
+  e.style.display='block'; e.style.left=x+'px'; e.style.top=y+'px';
+  e.innerHTML=ICON[c.p[2]]+' '+distShort(c.d)+' '+miniArrow(c.r);
+  e.onclick=()=>openCard(c);
+}
 function updateMap(list){
   const h=heading;
   // 車を画面の下の真ん中に置く：中心を進む向きに前へずらす
@@ -150,8 +171,12 @@ function updateMap(list){
   carM.setLatLng([pos.lat,pos.lon]);
   // 印：近い20件だけ。回転を打ち消して立てる
   pinLayer.clearLayers();
-  list.slice(0,8).forEach((c,i)=>{const m=L.marker([c.p[0],c.p[1]],{icon:L.divIcon({className:'',iconSize:[44,52],iconAnchor:[22,51],html:'<div style="transform:rotate('+h+'deg);transform-origin:22px 51px">'+pinHtml(c.p,i===0)+'</div>'})});
+  const other=candidates(1-kind).slice(0,5);
+  const all=list.slice(0,8).map((c,i)=>({c,t:i===0,l:i<5})).concat(other.map(c=>({c,t:false,l:true})));
+  all.forEach(({c,t,l})=>{const nm=nameShort(c.p), lbl=l?'<div class="lbl'+(c.p[2]===kind?'':' o')+'">'+distShort(c.d)+(nm?'<br>'+nm:'')+'</div>':'';
+    const m=L.marker([c.p[0],c.p[1]],{icon:L.divIcon({className:'',iconSize:[44,52],iconAnchor:[22,51],html:'<div style="transform:rotate('+h+'deg);transform-origin:22px 51px">'+pinHtml(c.p,t)+lbl+'</div>'})});
     m.on('click',()=>openCard(c)); m.addTo(pinLayer);});
+  edgeChip(other[0]);
   document.querySelectorAll('.car').forEach(e=>e.style.transform='rotate('+h+'deg)');
 }
 
@@ -175,7 +200,7 @@ function render(){
 function openCard(c){
   $('c-ico').textContent=ICON[c.p[2]];$('c-nm').textContent=c.p[3]||KIND[c.p[2]];$('c-d').innerHTML=distText(c.d);
   $('c-tags').innerHTML=(c.p[4]?'<span class="tag ok">🚚 大型OK</span>':'<span class="tag un">🚚 大型は未確認</span>')+({'24h':'<span class="tag wh">🕒 24時間</span>',open:'<span class="tag wh">🕒 いま あいている</span>',unk:'<span class="tag wh">🕒 時間は未確認</span>'})[hoursKey(c.p)];
-  $('dim').style.display=$('card').style.display='block'; $('gobtn').onclick=()=>{locked=pid(c.p);target=null;closeCard();render();openNavi(c.p);};
+  $('dim').style.display=$('card').style.display='block'; $('gobtn').onclick=()=>{if(c.p[2]!==kind)setKind(c.p[2]);locked=pid(c.p);target=null;closeCard();render();openNavi(c.p);};
   say(sentence(c));
 }
 function closeCard(){$('dim').style.display=$('card').style.display='none';}
@@ -210,7 +235,8 @@ function runDemo(){
 document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&voiceOn){try{if(navigator.wakeLock)await navigator.wakeLock.request('screen');}catch(e){}}});
 $('go').onclick=()=>begin(false); $('demo').onclick=()=>begin(true); $('close').onclick=closeCard; $('dim').onclick=closeCard;
 $('big').onclick=()=>{const c=pick()[0];if(c)openCard(c);};
-document.querySelectorAll('.k').forEach(b=>b.onclick=()=>{kind=+b.dataset.k;document.querySelectorAll('.k').forEach(x=>x.classList.toggle('on',x===b));target=null;locked=null;render();});
+function setKind(k){kind=k;document.querySelectorAll('.k').forEach(x=>x.classList.toggle('on',+x.dataset.k===k));}
+document.querySelectorAll('.k').forEach(b=>b.onclick=()=>{setKind(+b.dataset.k);target=null;locked=null;render();});
 initMap();
 fetch('data.json').then(r=>r.json()).then(d=>{places=d;if(/[?&]demo/.test(location.search))begin(true);}).catch(()=>{$('top').textContent='データを 読めません';$('hint').textContent='データを 読めません。電波の ある所で もういちど';$('hint').style.color='#a32d2d';});
 </script>
