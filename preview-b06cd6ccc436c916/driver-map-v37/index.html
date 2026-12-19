@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="robots" content="noindex,nofollow">
+<title>ドライバー地図 試作3.7</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;background:#fff6e5;color:#4a3b2a;font-family:"Hiragino Maru Gothic ProN","Hiragino Sans",system-ui,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0;overflow:hidden;background:#e9f3dc}
+#rot{position:absolute;left:50%;top:50%;width:260vmax;height:260vmax;margin-left:-130vmax;margin-top:-130vmax;transform-origin:50% 50%;will-change:transform}
+#map{width:100%;height:100%;background:#e9f3dc}
+.leaflet-control-attribution{display:none}
+.pin{width:44px;height:52px;position:relative}
+.pin svg{position:absolute;inset:0}
+.pin span{position:absolute;left:0;right:0;top:6px;text-align:center;font-size:22px;line-height:1;z-index:2}
+.pin.t{transform:scale(1.35);transform-origin:22px 51px}
+.car{width:80px;height:80px;display:flex;align-items:center;justify-content:center}
+#ui{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) 14px max(12px,env(safe-area-inset-bottom))}
+#ui>*{pointer-events:auto}
+#top{align-self:center;background:#fff;border:3px solid #a0d8ef;color:#2a6f8f;border-radius:24px;padding:4px 16px;font-size:17px;font-weight:800}
+#big{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:6px;border:0;background:none;font:inherit;color:inherit;padding:0}
+#arrow{width:34vw;max-width:150px;height:34vw;max-height:150px}
+#dist{font-size:20vw;font-weight:900;color:#2f3e5c;line-height:1;white-space:nowrap;text-shadow:0 3px 0 #fff,3px 0 0 #fff,-3px 0 0 #fff,0 -3px 0 #fff,2px 2px 0 #fff,-2px -2px 0 #fff,2px -2px 0 #fff,-2px 2px 0 #fff}
+#dist small{font-size:.45em}
+#badges{display:flex;justify-content:center;gap:10px;margin-top:4px}
+.tag{border-radius:18px;padding:5px 14px;font-size:20px;font-weight:900;box-shadow:0 3px 0 rgba(0,0,0,.12)}
+.ok{background:#a8e6cf;color:#1f5c42}.un{background:#ffe08a;color:#6b5200}.wh{background:#fff;color:#4a3b2a}
+#spacer{flex:1;pointer-events:none}
+.lbl{position:absolute;left:50%;top:52px;transform:translateX(-50%);background:#fff;color:#2f3e5c;border-radius:7px;padding:1px 5px;font-size:12px;line-height:1.2;font-weight:900;text-align:center;white-space:nowrap;box-shadow:0 2px 0 rgba(0,0,0,.18);pointer-events:none}
+.lbl.o{background:#fff8e8;color:#6b5200;font-weight:700}
+#edge{display:none;position:absolute;transform:translate(-50%,-50%);background:#fff8e8;border:3px solid #f7c59f;border-radius:20px;padding:6px 12px;font-size:19px;font-weight:900;color:#6b5200;white-space:nowrap;box-shadow:0 3px 0 rgba(0,0,0,.15);z-index:5}
+#next{background:#fff;border:3px solid #f7c59f;border-radius:20px;min-height:54px;display:flex;align-items:center;justify-content:center;gap:12px;font-size:21px;font-weight:800}
+#kinds{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+.k{height:80px;border-radius:26px;background:#fff;border:3px solid #f7c59f;font-size:42px;box-shadow:0 5px 0 #f1b98c;font-family:inherit}
+.k.on{background:#ff8a5c;border-color:#ff8a5c;box-shadow:0 5px 0 #d96f45}
+#src{font-size:9px;color:#6b5a48;text-align:center;margin-top:5px}
+#start{position:fixed;inset:0;background:#fff6e5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;z-index:20}
+#go{border:0;border-radius:50%;width:66vw;height:66vw;max-width:280px;max-height:280px;font:inherit;font-size:36px;font-weight:900;background:#ff8a5c;color:#fff;box-shadow:0 10px 0 #d96f45}
+#go span{display:block;font-size:80px;line-height:1}
+#hint{font-size:18px;color:#8a7a66;font-weight:700}
+#demo{border:0;background:none;font:inherit;font-size:15px;color:#b0a090;text-decoration:underline}
+#dim{position:fixed;inset:0;background:rgba(47,62,92,.35);z-index:30;display:none}
+#card{position:fixed;left:18px;right:18px;top:18vh;background:#fff6e5;border-radius:36px;padding:24px 20px 20px;z-index:31;box-shadow:0 14px 0 #e1cfae;text-align:center;display:none}
+#card .ico{font-size:88px;line-height:1}
+#card .nm{font-size:24px;font-weight:900;margin:8px 0 2px;min-height:30px}
+#card .d{font-size:60px;font-weight:900;color:#2f3e5c;line-height:1.1}
+#card .d small{font-size:28px}
+#card .tags{display:flex;justify-content:center;gap:10px;margin:12px 0 18px}
+#card .tags .tag{font-size:17px;padding:5px 12px;white-space:nowrap}
+#gobtn{width:100%;height:88px;border:0;border-radius:30px;background:#ff8a5c;color:#fff;font:inherit;font-size:32px;font-weight:900;box-shadow:0 6px 0 #d96f45}
+#close{position:absolute;top:14px;right:18px;width:44px;height:44px;border:0;border-radius:50%;background:#fff;font-size:26px;font-weight:900;color:#8a7a66}
+</style></head><body>
+<div id="stage"><div id="rot"><div id="map"></div></div></div>
+<div id="ui">
+ <div id="top">⬆ 進む向き</div>
+ <button id="big" aria-live="polite"><svg id="arrow" viewBox="0 0 100 100"></svg><div id="dist">—</div></button>
+ <div id="badges"></div>
+ <div id="spacer"></div>
+ <div id="next"></div>
+ <div id="kinds"><button class="k on" data-k="0">🚻</button><button class="k" data-k="1">♨️</button></div>
+ <div id="edge"></div><div id="src">地図：国土地理院 ／ 場所：© OpenStreetMap contributors・公式情報 ／ 距離は直線のめやす</div>
+</div>
+<div id="start">
+ <svg width="200" height="105" viewBox="0 0 150 78"><rect x="8" y="22" width="80" height="40" rx="8" fill="#ffb27a"/><rect x="88" y="34" width="44" height="28" rx="8" fill="#ff8a5c"/><rect x="96" y="40" width="22" height="14" rx="4" fill="#dff5ff"/><circle cx="30" cy="66" r="10" fill="#4a3b2a"/><circle cx="30" cy="66" r="4" fill="#fff"/><circle cx="110" cy="66" r="10" fill="#4a3b2a"/><circle cx="110" cy="66" r="4" fill="#fff"/><circle cx="34" cy="40" r="4" fill="#4a3b2a"/><circle cx="62" cy="40" r="4" fill="#4a3b2a"/><path d="M36 50 Q48 60 60 50" stroke="#4a3b2a" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+ <button id="go"><span>🚻</span>はじめる</button>
+ <div id="hint">押すと 声が 出ます</div>
+ <button id="demo">走るまね（デモ）</button>
+</div>
+<div id="dim"></div>
+<div id="card"><button id="close">×</button><div class="ico" id="c-ico">🚻</div><div class="nm" id="c-nm"></div><div class="d" id="c-d"></div><div class="tags" id="c-tags"></div><button id="gobtn">➡ ここへ 行く</button></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const KIND=['トイレ','お風呂'], ICON=['🚻','♨️'];
+let places=[], kind=0, pos=null, heading=0, lastFix=null, target=null, locked=null, spoken={}, lastSpeak=0, voiceOn=false, demo=false, map, carM, pins=[], pinLayer;
+
+const rad=d=>d*Math.PI/180;
+function distKm(a,b,c,d){const x=rad(d-b)*Math.cos(rad((a+c)/2)),y=rad(c-a);return Math.sqrt(x*x+y*y)*6371;}
+function bearing(a,b,c,d){const y=Math.sin(rad(d-b))*Math.cos(rad(c)),x=Math.cos(rad(a))*Math.sin(rad(c))-Math.sin(rad(a))*Math.cos(rad(c))*Math.cos(rad(d-b));return (Math.atan2(y,x)*180/Math.PI+360)%360;}
+const rel=(b,h)=>((b-h+540)%360)-180;
+function openNow(h,now){
+  if(!h)return null; h=h.trim();
+  if(/^24\/7$/.test(h))return true;
+  const m=h.match(/^(?:Mo-Su\s+)?(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/); if(!m)return null;
+  const s=+m[1]*60+ +m[2], e=+m[3]*60+ +m[4], t=now.getHours()*60+now.getMinutes();
+  return s<e?(t>=s&&t<e):(t>=s||t<e);
+}
+function hoursKey(p){const o=openNow(p[5],new Date());return /^24\/7$/.test((p[5]||'').trim())?'24h':o===true?'open':'unk';}
+const hoursTag=p=>({'24h':'<span class="tag wh">🕒 24h</span>',open:'<span class="tag wh">🕒 OK</span>',unk:'<span class="tag wh">🕒 ？</span>'})[hoursKey(p)];
+const hoursSay=p=>({'24h':'24時間。',open:'いま、あいています。',unk:'時間は、未確認。'})[hoursKey(p)];
+const truckTag=p=>p[4]?'<span class="tag ok">🚚 OK</span>':'<span class="tag un">🚚 ？</span>';
+const pid=p=>p[0]+','+p[1];
+const distShort=d=>d<1?Math.max(10,Math.round(d*100)*10)+'m':(d<10?d.toFixed(1):Math.round(d))+'km';
+const nameShort=p=>{const n=(p[3]||'').replace(/^公衆/,'');return n.length>7?n.slice(0,7)+'…':n;};
+
+function candidates(k){
+  if(k==null)k=kind;
+  if(!pos)return [];
+  const now=new Date(), list=[];
+  for(const p of places){
+    if(p[2]!==k)continue;
+    if(Math.abs(p[0]-pos.lat)>0.35||Math.abs(p[1]-pos.lon)>0.35)continue;
+    if(openNow(p[5],now)===false)continue;
+    const d=distKm(pos.lat,pos.lon,p[0],p[1]); if(d>30)continue;
+    const r=rel(bearing(pos.lat,pos.lon,p[0],p[1]),heading);
+    list.push({p,d,r,ahead:Math.abs(r)<=100});
+  }
+  list.sort((a,b)=>(b.ahead-a.ahead)||(a.d-b.d));
+  return list;
+}
+function pick(){
+  const list=candidates(); if(!list.length)return list;
+  if(locked){const i=list.findIndex(x=>pid(x.p)===locked); if(i>0){const c=list.splice(i,1)[0];list.unshift(c);} if(i<0){locked=null;}}
+  else{const cur=list.find(x=>pid(x.p)===target); const c=list[0];
+    if(cur&&cur!==c&&cur.ahead&&cur.d<=c.d+0.15){list.splice(list.indexOf(cur),1);list.unshift(cur);}}
+  return list;
+}
+const arrowKey=r=>Math.abs(r)<=20?'up':Math.abs(r)>100?'back':r<0?'left':'right';
+const ARROW={
+ up:'<path d="M50 94 L50 30" class="o"/><polygon points="50,4 78,40 22,40" class="o"/><path d="M50 94 L50 30" class="i"/><polygon points="50,4 78,40 22,40" class="f"/>',
+ right:'<path d="M32 94 L32 48 Q32 26 54 26 L66 26" class="o"/><polygon points="60,6 96,26 60,46" class="o"/><path d="M32 94 L32 48 Q32 26 54 26 L66 26" class="i"/><polygon points="60,6 96,26 60,46" class="f"/>',
+ left:'<path d="M68 94 L68 48 Q68 26 46 26 L34 26" class="o"/><polygon points="40,6 4,26 40,46" class="o"/><path d="M68 94 L68 48 Q68 26 46 26 L34 26" class="i"/><polygon points="40,6 4,26 40,46" class="f"/>',
+ back:'<path d="M50 6 L50 70" class="o"/><polygon points="50,96 78,60 22,60" class="o"/><path d="M50 6 L50 70" class="i"/><polygon points="50,96 78,60 22,60" class="f"/>'};
+const ASTYLE='<style>.o{stroke:#fff;stroke-width:32;stroke-linecap:round;stroke-linejoin:round;fill:#fff}.i{stroke:#2f3e5c;stroke-width:20;stroke-linecap:round;stroke-linejoin:round;fill:none}.f{fill:#2f3e5c}</style>';
+const sideWord=r=>Math.abs(r)<=20?'まっすぐ':Math.abs(r)>100?'うしろ':r<0?'ひだり':'みぎ';
+const distText=d=>d<1?Math.round(d*100)*10+'<small> m</small>':d.toFixed(1)+'<small> km</small>';
+const distSay=d=>d<1?Math.max(10,Math.round(d*100)*10)+'メートル':(d<10?d.toFixed(1).replace('.0',''):Math.round(d))+'キロ';
+const miniArrow=r=>({up:'⬆',right:'➡',left:'⬅',back:'⬇'})[arrowKey(r)];
+
+function sentence(c){const s=sideWord(c.r);
+  return (c.ahead?'この先、':'ちかく、')+distSay(c.d)+'、'+s+(s==='まっすぐ'?'に、':'がわに、')+KIND[kind]+'。'+(c.p[4]?'大型オーケー。':'大型は、未確認。')+hoursSay(c.p);}
+function say(t){
+  if(!voiceOn||!('speechSynthesis' in window))return; lastSpeak=Date.now();
+  try{const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';const v=speechSynthesis.getVoices().find(v=>/^ja/i.test(v.lang));if(v)u.voice=v;speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}
+}
+
+// 地図
+function initMap(){
+  map=L.map('map',{zoomControl:false,attributionControl:false,dragging:false,touchZoom:false,scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,inertia:false,zoomAnimation:false,fadeAnimation:false,markerZoomAnimation:false});
+  L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',{maxZoom:18,minZoom:5}).addTo(map);
+  map.setView([35.68,139.76],15);
+  pinLayer=L.layerGroup().addTo(map);
+  carM=L.marker([35.68,139.76],{icon:L.divIcon({className:'',iconSize:[80,80],iconAnchor:[40,40],html:'<div class="car"><svg viewBox="-40 -40 80 80" width="80" height="80"><circle r="38" fill="#ff8a5c" opacity=".22"/><circle r="26" fill="#fff"/><path d="M0 -22 L17 17 L0 8 L-17 17 Z" fill="#ff8a5c" stroke="#2f3e5c" stroke-width="3" stroke-linejoin="round"/></svg></div>'}),interactive:false,zIndexOffset:1000}).addTo(map);
+}
+function pinHtml(p,t){return '<div class="pin'+(t?' t':'')+'"><svg viewBox="0 0 44 52"><path d="M22 51 C4 30 2 18 8 9 C14 0 30 0 36 9 C42 18 40 30 22 51 Z" fill="'+(p[4]?'#1f5c42':'#2f3e5c')+'"/><circle cx="22" cy="17" r="13" fill="#fff"/><text x="22" y="24" text-anchor="middle" font-size="18">'+ICON[p[2]]+'</text></svg></div>';}
+function edgeChip(c){
+  const e=$('edge'); if(!c){e.style.display='none';return;}
+  const pt=map.latLngToContainerPoint([c.p[0],c.p[1]]), cp=map.latLngToContainerPoint([pos.lat,pos.lon]);
+  // 地図は回っているので、車からの画面上の向きは相対方位 r で出す
+  const W=window.innerWidth, H=window.innerHeight, ahead=Math.max(60,H/2-250);
+  const cx=W/2, cy=H/2+ahead, dx=Math.sin(rad(c.r)), dy=-Math.cos(rad(c.r));
+  const dpx=Math.hypot(pt.x-cp.x,pt.y-cp.y);
+  const left=90,right=W-90,top=120,bottom=H-330;
+  let t=1e9; if(dx>0)t=Math.min(t,(right-cx)/dx); if(dx<0)t=Math.min(t,(left-cx)/dx); if(dy<0)t=Math.min(t,(top-cy)/dy); if(dy>0)t=Math.min(t,(bottom-cy)/dy);
+  if(dpx<t-40){e.style.display='none';return;}  // 画面の中に見えている
+  const x=cx+dx*t, y=cy+dy*t;
+  e.style.display='block'; e.style.left=x+'px'; e.style.top=y+'px';
+  e.innerHTML=ICON[c.p[2]]+' '+distShort(c.d)+' '+miniArrow(c.r);
+  e.onclick=()=>openCard(c);
+}
+function updateMap(list){
+  const h=heading;
+  // 車を画面の下の真ん中に置く：中心を進む向きに前へずらす
+  const ahead=Math.max(60, window.innerHeight/2-250);
+  const cp=map.project([pos.lat,pos.lon],map.getZoom());
+  const c=L.point(cp.x+Math.sin(rad(h))*ahead, cp.y-Math.cos(rad(h))*ahead);
+  map.setView(map.unproject(c,map.getZoom()),map.getZoom(),{animate:false});
+  $('rot').style.transform='rotate('+(-h)+'deg)';
+  carM.setLatLng([pos.lat,pos.lon]);
+  // 印：近い20件だけ。回転を打ち消して立てる
+  pinLayer.clearLayers();
+  const other=candidates(1-kind).slice(0,5);
+  const all=list.slice(0,8).map((c,i)=>({c,t:i===0,l:i<5})).concat(other.map(c=>({c,t:false,l:true})));
+  all.forEach(({c,t,l})=>{const nm=nameShort(c.p), lbl=l?'<div class="lbl'+(c.p[2]===kind?'':' o')+'">'+distShort(c.d)+(nm?'<br>'+nm:'')+'</div>':'';
+    const m=L.marker([c.p[0],c.p[1]],{icon:L.divIcon({className:'',iconSize:[44,52],iconAnchor:[22,51],html:'<div style="transform:rotate('+h+'deg);transform-origin:22px 51px">'+pinHtml(c.p,t)+lbl+'</div>'}),zIndexOffset:c.p[2]===kind?500:0});  // 3.7：選んだ種類の印を手前に（重なっても押せる）
+    m.on('click',()=>openCard(c)); m.addTo(pinLayer);});
+  edgeChip(other[0]);
+  document.querySelectorAll('.car').forEach(e=>e.style.transform='rotate('+h+'deg)');
+}
+
+function render(){
+  if(!pos)return;
+  const list=pick(), c=list[0];
+  updateMap(list);
+  if(!c){$('arrow').innerHTML='';$('dist').textContent='なし';$('badges').innerHTML='<span class="tag wh">ちかくに '+KIND[kind]+'の データが ありません</span>';$('next').textContent='';
+    if(target!=='none'){target='none';say('ちかくに、'+KIND[kind]+'のデータが、ありません。');}return;}
+  const k=arrowKey(c.r);
+  $('arrow').innerHTML=ASTYLE+ARROW[k];
+  $('dist').innerHTML=distText(c.d);
+  $('badges').innerHTML=truckTag(c.p)+hoursTag(c.p);
+  const n=list[1];
+  $('next').innerHTML=n?'つぎ　'+miniArrow(n.r)+'　'+distText(n.d):'';
+  const id=pid(c.p);
+  if(target!==id){target=id;spoken={};if(Date.now()-lastSpeak>15000||!lastSpeak)say(sentence(c));if(c.d<=2)spoken.a=1;if(c.d<=0.5)spoken.b=1;}
+  else if(c.d<=0.5&&!spoken.b){spoken.b=1;spoken.a=1;say(sentence(c));}
+  else if(c.d<=2&&!spoken.a){spoken.a=1;say(sentence(c));}
+}
+function openCard(c){
+  $('c-ico').textContent=ICON[c.p[2]];$('c-nm').textContent=c.p[3]||KIND[c.p[2]];$('c-d').innerHTML=distText(c.d);
+  $('c-tags').innerHTML=(c.p[4]?'<span class="tag ok">🚚 大型OK</span>':'<span class="tag un">🚚 大型は未確認</span>')+({'24h':'<span class="tag wh">🕒 24時間</span>',open:'<span class="tag wh">🕒 いま あいている</span>',unk:'<span class="tag wh">🕒 時間は未確認</span>'})[hoursKey(c.p)];
+  $('dim').style.display=$('card').style.display='block'; $('gobtn').onclick=()=>{if(c.p[2]!==kind)setKind(c.p[2]);locked=pid(c.p);target=null;closeCard();render();openNavi(c.p);};
+  say(sentence(c));
+}
+function closeCard(){$('dim').style.display=$('card').style.display='none';}
+// Google マップを開いて道案内（アプリが入っていればアプリ、無ければブラウザの Google マップ）
+function naviUrl(p){return 'https://www.google.com/maps/dir/?api=1&destination='+p[0]+','+p[1]+'&travelmode=driving';}
+function openNavi(p){const u=naviUrl(p);say('グーグルマップで、案内します。');const w=window.open(u,'_blank');if(!w)location.href=u;}
+
+function onFix(lat,lon,hd,speed){
+  if(hd!=null&&!isNaN(hd)&&hd>=0&&(speed==null||speed>1.5))heading=hd;
+  else if(lastFix){const m=distKm(lastFix.lat,lastFix.lon,lat,lon)*1000;if(m>=30){heading=bearing(lastFix.lat,lastFix.lon,lat,lon);lastFix={lat,lon};}}
+  if(!lastFix)lastFix={lat,lon};
+  pos={lat,lon};$('top').textContent='⬆ 進む向き';render();
+}
+function fail(e){$('top').textContent=e&&e.code===1?'📍 位置の許可が ありません':'📍 位置が わかりません';}
+async function begin(isDemo){
+  demo=isDemo;voiceOn=true;$('start').style.display='none';
+  try{const u=new SpeechSynthesisUtterance('はじめます');u.lang='ja-JP';speechSynthesis.speak(u);}catch(e){}
+  try{if(navigator.wakeLock)await navigator.wakeLock.request('screen');}catch(e){}
+  if(isDemo){runDemo();return;}
+  if(!navigator.geolocation){fail();return;}
+  navigator.geolocation.watchPosition(p=>onFix(p.coords.latitude,p.coords.longitude,p.coords.heading,p.coords.speed),fail,{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
+}
+function runDemo(){
+  const route=[[35.6590,139.7005],[35.6720,139.7030],[35.6900,139.7005],[35.6950,139.7250],[35.6900,139.7450]];
+  let seg=0,t=0;
+  window.__demoTimer=setInterval(()=>{
+    if(!route[seg+1])return; t+=0.03; if(t>=1){t=0;seg++;if(!route[seg+1])return;}
+    const A=route[seg],B=route[seg+1];
+    onFix(A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,bearing(A[0],A[1],B[0],B[1]),12);
+  },700);
+}
+document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&voiceOn){try{if(navigator.wakeLock)await navigator.wakeLock.request('screen');}catch(e){}}});
+$('go').onclick=()=>begin(false); $('demo').onclick=()=>begin(true); $('close').onclick=closeCard; $('dim').onclick=closeCard;
+$('big').onclick=()=>{const c=pick()[0];if(c)openCard(c);};
+function setKind(k){kind=k;document.querySelectorAll('.k').forEach(x=>x.classList.toggle('on',+x.dataset.k===k));}
+document.querySelectorAll('.k').forEach(b=>b.onclick=()=>{setKind(+b.dataset.k);target=null;locked=null;render();});
+initMap();
+fetch('data.json').then(r=>r.json()).then(d=>{places=d;if(/[?&]demo/.test(location.search))begin(true);}).catch(()=>{$('top').textContent='データを 読めません';$('hint').textContent='データを 読めません。電波の ある所で もういちど';$('hint').style.color='#a32d2d';});
+</script>
+</body></html>
