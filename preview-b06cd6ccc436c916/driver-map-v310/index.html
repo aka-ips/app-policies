@@ -46,7 +46,7 @@ html,body{margin:0;height:100%;background:#fff6e5;color:#4a3b2a;font-family:"Hir
 #card .ico{font-size:88px;line-height:1}
 #card .nm{font-size:24px;font-weight:900;margin:4px 0 2px;min-height:30px}
 #card .ty{font-size:19px;font-weight:900;color:#1f5c42;margin-top:6px}
-#card .nb{font-size:17px;font-weight:800;color:#6b5a48;margin:2px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#card .nb{font-size:16px;font-weight:800;color:#6b5a48;margin:2px 0 0;line-height:1.3}
 #card .d{font-size:60px;font-weight:900;color:#2f3e5c;line-height:1.1}
 #card .d small{font-size:28px}
 #card .tags{display:flex;justify-content:center;gap:10px;margin:12px 0 18px}
@@ -120,12 +120,13 @@ const TYPEW=[['公衆トイレ','道の駅の トイレ','コンビニの トイ
              ['お風呂','道の駅の お風呂','温泉','銭湯']];
 const TYPES=[['公衆トイレ','道の駅','コンビニ','スタンド','SA・PA','駅','ホテル','公園'],['お風呂','道の駅','温泉','銭湯']];
 const typeWord=p=>TYPEW[p[2]][p[6]||0], typeShort=p=>TYPES[p[2]][p[6]||0];
-const typeSay=p=>typeWord(p).replace(/ /g,'');
-const nearOf=p=>(p[8]||[]).slice(0,3);
+const storeOf=p=>(p[2]===0&&p[6]===2&&!p[3]&&p[8]&&p[8][0])?p[8][0]:'';  // 名無しのコンビニのトイレは店の名前
+const typeSay=p=>typeWord(p).replace(/ /g,'')+(storeOf(p)?'、'+storeOf(p).replace(/-/g,''):'');
+const nearOf=p=>{const n=p[8]||[];return (storeOf(p)?n.slice(1):n).slice(0,3);};  // 店の名前を名前に使った時は「近く」から外す
 const nearSay=p=>{const n=nearOf(p).map(s=>s.replace(/-/g,''));return n.length?'近くに、'+n.join('、')+'。':'';};  // 声では「-」を読まない
 const pid=p=>p[0]+','+p[1];
 const distShort=d=>d<1?Math.max(10,Math.round(d*100)*10)+'m':(d<10?d.toFixed(1):Math.round(d))+'km';
-const nameOf=p=>(p[3]||'').replace(/;/g,'・');  // 3.9：名前の「;」を「・」に
+const nameOf=p=>(p[3]||storeOf(p)||'').replace(/;/g,'・');  // 3.9：名前の「;」を「・」に。3.10：名無しのコンビニは店の名前
 const nameShort=p=>{let n=nameOf(p).replace(/^公衆/,'');if(!n&&(p[6]||0)>0)n=typeShort(p);return n.length>7?n.slice(0,7)+'…':n;};  // 3.10：名前が無ければ種類
 
 function candidates(k){
@@ -222,8 +223,7 @@ function updateMap(list){
 function render(){
   if(!pos)return;
   const list=pick(), c=list[0];
-  updateMap(list);
-  if(!c){$('arrow').innerHTML='';$('dist').textContent='なし';$('badges').innerHTML='<span class="tag wh">ちかくに '+KIND[kind]+'の データが ありません</span>';$('next').textContent='';
+  if(!c){$('arrow').innerHTML='';$('dist').textContent='なし';$('badges').innerHTML='<span class="tag wh">ちかくに '+KIND[kind]+'の データが ありません</span>';$('next').textContent='';updateMap(list);
     if(target!=='none'){target='none';say('ちかくに、'+KIND[kind]+'のデータが、ありません。');}return;}
   const k=arrowKey(c.r);
   $('arrow').innerHTML=ASTYLE+ARROW[k];
@@ -231,6 +231,7 @@ function render(){
   $('badges').innerHTML=truckTag(c.p)+hoursTag(c.p);
   const n=list[1];
   $('next').innerHTML=n?'つぎ　'+miniArrow(n.r)+'　'+distText(n.d):'';
+  updateMap(list);  // 3.10：札を出してから地図（ふちの札の位置が札の段数に合うように）
   const id=pid(c.p);
   if(target!==id){target=id;spoken={};if(Date.now()-lastSpeak>15000||!lastSpeak)say(sentence(c));if(c.d<=2)spoken.a=1;if(c.d<=0.5)spoken.b=1;}
   else if(c.d<=0.5&&!spoken.b){spoken.b=1;spoken.a=1;say(sentence(c));}
