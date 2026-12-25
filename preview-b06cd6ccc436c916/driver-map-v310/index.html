@@ -121,7 +121,7 @@ const TYPEW=[['公衆トイレ','道の駅の トイレ','コンビニの トイ
 const TYPES=[['公衆トイレ','道の駅','コンビニ','スタンド','SA・PA','駅','ホテル','公園'],['お風呂','道の駅','温泉','銭湯']];
 const typeWord=p=>TYPEW[p[2]][p[6]||0], typeShort=p=>TYPES[p[2]][p[6]||0];
 const storeOf=p=>(p[2]===0&&p[6]===2&&!p[3]&&p[8]&&p[8][0])?p[8][0]:'';  // 名無しのコンビニのトイレは店の名前
-const typeSay=p=>typeWord(p).replace(/ /g,'')+(storeOf(p)?'、'+storeOf(p).replace(/-/g,''):'');
+const typeSay=p=>typeWord(p).replace(/ /g,'')+(storeOf(p)&&storeOf(p)!=='コンビニ'?'、'+storeOf(p).replace(/-/g,''):'');
 const nearOf=p=>{const n=p[8]||[];return (storeOf(p)?n.slice(1):n).slice(0,3);};  // 店の名前を名前に使った時は「近く」から外す
 const nearSay=p=>{const n=nearOf(p).map(s=>s.replace(/-/g,''));return n.length?'近くに、'+n.join('、')+'。':'';};  // 声では「-」を読まない
 const pid=p=>p[0]+','+p[1];
@@ -192,10 +192,11 @@ function edgeChip(c){
   const dpx=Math.hypot(pt.x-cp.x,pt.y-cp.y);
   // 3.9：ふちの札の上限を、大きい数字と札の下にする（重ならないように）
   const bb=$('badges').getBoundingClientRect(), nb=$('next').getBoundingClientRect();
-  const left=90,right=W-90,top=Math.max(120,bb.bottom+34),bottom=Math.min(H-330,nb.top-34);
+  const left=90,right=W-90,top=Math.max(120,bb.bottom+34); let bottom=Math.min(H-330,nb.top-34); if(bottom<top+40)bottom=top+40;  // 3.10：札が多い小さい画面でも上下が逆転しない
   let t=1e9; if(dx>0)t=Math.min(t,(right-cx)/dx); if(dx<0)t=Math.min(t,(left-cx)/dx); if(dy<0)t=Math.min(t,(top-cy)/dy); if(dy>0)t=Math.min(t,(bottom-cy)/dy);
   if(dpx<t-40){e.style.display='none';return;}  // 画面の中に見えている
-  const x=cx+dx*t, y=cy+dy*t;
+  let x=cx+dx*t, y=cy+dy*t;
+  x=Math.min(right,Math.max(left,x)); y=Math.min(bottom,Math.max(top,y));  // 3.10：必ず画面の中に置く
   e.style.display='block'; e.style.left=x+'px'; e.style.top=y+'px';
   e.innerHTML=ICON[c.p[2]]+' '+distShort(c.d)+' '+miniArrow(c.r);
   e.onclick=()=>openCard(c);
