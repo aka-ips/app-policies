@@ -56,9 +56,11 @@ html,body{margin:0;height:100%;background:#fff6e5;color:#4a3b2a;font-family:"Hir
 #help ol{margin:0 0 12px;padding-left:26px;font-size:18px;font-weight:700;line-height:1.5}
 #help li b{color:#2a6f8f}
 #help .sub{font-size:15px;color:#6b5a48;font-weight:700;margin:0 0 12px}
-#help .row{display:flex;gap:10px}
-#help button{flex:1;height:64px;border:0;border-radius:22px;font:inherit;font-size:18px;font-weight:900;padding:0 4px;white-space:nowrap;background:#ff8a5c;color:#fff;box-shadow:0 5px 0 #d96f45}
+#help .row{display:flex;flex-wrap:wrap;gap:10px}
+#help button{flex:1 1 40%;min-width:110px;height:60px;border:0;border-radius:22px;font:inherit;font-size:18px;font-weight:900;padding:0 4px;white-space:nowrap;background:#ff8a5c;color:#fff;box-shadow:0 5px 0 #d96f45}
 #help button.w{background:#fff;color:#4a3b2a;border:3px solid #f7c59f;box-shadow:0 5px 0 #f1b98c}
+#top.err{cursor:pointer;border-color:#f7c59f;background:#fff8e8;color:#a32d2d;box-shadow:0 3px 0 rgba(0,0,0,.12)}
+@media (max-height:600px){#top{font-size:15px}#help{top:max(85px,calc(env(safe-area-inset-top) + 75px));padding:12px 12px 12px;max-height:84vh}#help h2{font-size:20px;margin-bottom:6px}#help ol{font-size:15px;line-height:1.35;margin-bottom:8px}#help .sub{font-size:13px;margin-bottom:8px}#help button{height:52px;font-size:16px}}
 #inapp{display:none;margin:0 20px;background:#fff;border:3px solid #a32d2d;border-radius:20px;padding:12px 14px;font-size:17px;font-weight:800;color:#a32d2d;line-height:1.5;text-align:center}
 </style></head><body>
 <div id="stage"><div id="rot"><div id="map"></div></div></div>
@@ -221,6 +223,7 @@ function render(){
   else if(c.d<=2&&!spoken.a){spoken.a=1;say(sentence(c));}
 }
 function openCard(c){
+  hideHelp();  // 3.9：案内の箱がカードに重ならないように
   $('c-ico').textContent=ICON[c.p[2]];$('c-nm').textContent=nameOf(c.p)||KIND[c.p[2]];$('c-d').innerHTML=distText(c.d);
   $('c-tags').innerHTML=(c.p[4]?'<span class="tag ok">🚚 大型OK</span>':'<span class="tag un">🚚 大型は未確認</span>')+({'24h':'<span class="tag wh">🕒 24時間</span>',open:'<span class="tag wh">🕒 いま あいている</span>',unk:'<span class="tag wh">🕒 時間は未確認</span>'})[hoursKey(c.p)];
   $('dim').style.display=$('card').style.display='block'; $('gobtn').onclick=()=>{if(c.p[2]!==kind)setKind(c.p[2]);locked=pid(c.p);target=null;closeCard();render();openNavi(c.p);};
@@ -235,25 +238,28 @@ function onFix(lat,lon,hd,speed){
   if(hd!=null&&!isNaN(hd)&&hd>=0&&(speed==null||speed>1.5))heading=hd;
   else if(lastFix){const m=distKm(lastFix.lat,lastFix.lon,lat,lon)*1000;if(m>=30){heading=bearing(lastFix.lat,lastFix.lon,lat,lon);lastFix={lat,lon};}}
   if(!lastFix)lastFix={lat,lon};
-  pos={lat,lon};$('top').textContent='⬆ 進む向き';$('top').onclick=null;hideHelp();render();
+  pos={lat,lon};$('top').textContent='⬆ 進む向き';$('top').onclick=null;$('top').classList.remove('err');hideHelp();render();
 }
 // 3.9：位置が取れない時は、上の札に加えて直し方の案内を出す
 const UA=navigator.userAgent, IOS=/iPhone|iPad|iPod/.test(UA), INAPP=IOS&&!/Safari\//.test(UA), ANDROID=/Android/.test(UA);
 let failKind=null, watchId=null;
 function helpBody(code){
   if(code===1){
-    if(IOS)return '<p class="sub">iPhone が この地図に 位置を わたしていません。設定で 許可に 戻すと 動きます。</p><ol>'+
-      '<li>ホーム画面の 灰色の歯車 <b>「設定」</b>を 開く</li><li><b>「プライバシーとセキュリティ」</b></li><li><b>「位置情報サービス」</b>（いちばん上が オン か 見る）</li><li><b>「Safariのウェブサイト」</b> → <b>「このアプリの使用中」</b>に 印、「正確な位置情報」も オン</li>'+
-      '<li>Safari に もどり、<b>「読み直す」</b>を 押す</li></ol><p class="sub">Safari の「≡」→「Webサイトの設定」→「位置情報」が「許可」かも 見てください。</p>';
+    if(IOS)return '<p class="sub">iPhone の 設定で 許可に 戻すと 動きます。</p><ol>'+
+      '<li>灰色の歯車 <b>「設定」</b>を 開く</li><li><b>「プライバシーとセキュリティ」</b></li><li><b>「位置情報サービス」</b>（いちばん上は オン）</li><li><b>「Safariのウェブサイト」</b> → <b>「このアプリの使用中」</b></li>'+
+      '<li>Safari に もどり <b>「読み直す」</b></li></ol>';
     if(ANDROID)return '<p class="sub">この地図に 位置の 許可が ありません。</p><ol><li>ブラウザの 住所の左の <b>マーク（🔒や ⓘ）</b>を 押す</li><li><b>「権限」→「位置情報」</b>を <b>「許可」</b>に</li><li><b>「読み直す」</b>を 押す</li></ol>';
     return '<p class="sub">ブラウザの 設定で、この サイトの 位置情報を 「許可」に してから、「読み直す」を 押してください。</p>';
   }
   return '<p class="sub">位置が まだ とれていません。</p><ol><li>屋外か 窓の近くで 少し 待つ</li><li>機内モードが オフか 見る</li><li><b>「もういちど」</b>を 押す</li></ol>';
 }
-function showHelp(code){$('h-title').textContent=code===1?'📍 位置の許可が ありません':'📍 位置が わかりません';$('h-body').innerHTML=helpBody(code);$('help').style.display='block';}
+function showHelp(code){$('h-title').textContent=code===1?'📍 位置の許可が ありません':'📍 位置が わかりません';$('h-body').innerHTML=helpBody(code);
+  // 許可が無い時は「読み直す」を主ボタンに（許可が戻った後は読み直しが要るため）
+  $('h-retry').className=code===1?'w':'';$('h-reload').className=code===1?'':'w';
+  closeCard();$('help').style.display='block';}
 function hideHelp(){$('help').style.display='none';}
 function fail(e){const code=e&&e.code===1?1:2; failKind=code;
-  $('top').textContent=(code===1?'📍 位置の許可が ありません':'📍 位置が わかりません')+'　▶ 直し方';
+  $('top').textContent=(code===1?'📍 位置の許可が ありません':'📍 位置が わかりません')+'　▶ 直し方';$('top').classList.add('err');
   $('top').onclick=()=>showHelp(code); if(!pos)showHelp(code);}
 function startWatch(){
   if(!navigator.geolocation){fail();return;}
