@@ -66,6 +66,7 @@ html,body{margin:0;height:100%;background:#fff6e5;color:#4a3b2a;font-family:"Hir
 @media (max-height:600px){#top{font-size:15px}#help{top:max(85px,calc(env(safe-area-inset-top) + 75px));padding:12px 12px 12px;max-height:84vh}#help h2{font-size:20px;margin-bottom:6px}#help ol{font-size:15px;line-height:1.35;margin-bottom:8px}#help .sub{font-size:13px;margin-bottom:8px}#help button{height:52px;font-size:16px}}
 #inapp{display:none;margin:0 20px;background:#fff;border:3px solid #a32d2d;border-radius:20px;padding:12px 14px;font-size:17px;font-weight:800;color:#a32d2d;line-height:1.5;text-align:center}
 </style></head><body>
+<script>window.onerror=function(m,s,l){var t=document.getElementById('hint');if(t){t.textContent='⚠ プログラムが 止まりました：'+m+'（行'+l+'）。この画面の 写真を 送ってください';t.style.color='#a32d2d';}};</script>
 <div id="stage"><div id="rot"><div id="map"></div></div></div>
 <div id="ui">
  <div id="top">⬆ 進む向き</div>
@@ -221,7 +222,8 @@ function updateMap(list){
   document.querySelectorAll('.car').forEach(e=>e.style.transform='rotate('+h+'deg)');
 }
 
-function render(){
+function render(){try{render0();}catch(e){LASTERR=String(e&&e.message||e).slice(0,80);$('top').textContent='⚠ 表示で 止まりました　▶ 直し方';$('top').classList.add('err');$('top').onclick=()=>showHelp(9);showHelp(9);}}
+function render0(){
   if(!pos)return;
   const list=pick(), c=list[0];
   if(!c){$('arrow').innerHTML='';$('dist').textContent='なし';$('badges').innerHTML='<span class="tag wh">ちかくに '+KIND[kind]+'の データが ありません</span>';$('next').textContent='';updateMap(list);
@@ -255,7 +257,7 @@ function onFix(lat,lon,hd,speed){
   if(hd!=null&&!isNaN(hd)&&hd>=0&&(speed==null||speed>1.5))heading=hd;
   else if(lastFix){const m=distKm(lastFix.lat,lastFix.lon,lat,lon)*1000;if(m>=30){heading=bearing(lastFix.lat,lastFix.lon,lat,lon);lastFix={lat,lon};}}
   if(!lastFix)lastFix={lat,lon};
-  pos={lat,lon};$('top').textContent='⬆ 進む向き';$('top').onclick=null;$('top').classList.remove('err');hideHelp();render();
+  pos={lat,lon};STEP='位置あり';$('top').textContent='⬆ 進む向き';$('top').onclick=null;$('top').classList.remove('err');hideHelp();render();
 }
 // 3.9：位置が取れない時は、上の札に加えて直し方の案内を出す
 const UA=navigator.userAgent, IOS=/iPhone|iPad|iPod/.test(UA), INAPP=IOS&&!/Safari\//.test(UA), ANDROID=/Android/.test(UA);
@@ -270,20 +272,25 @@ function helpBody(code){
   }
   return '<p class="sub">位置が まだ とれていません。</p><ol><li>屋外か 窓の近くで 少し 待つ</li><li>機内モードが オフか 見る</li><li><b>「もういちど」</b>を 押す</li></ol>';
 }
-function showHelp(code){$('h-title').textContent=code===1?'📍 位置の許可が ありません':'📍 位置が わかりません';$('h-body').innerHTML=helpBody(code);
+const OSV=(UA.match(/OS (\d+_\d+)/)||[])[1]||'', DIAG=()=>'<p class="sub" style="font-size:12px;opacity:.7">試作3.10'+(OSV?'／iOS '+OSV.replace('_','.'):'')+'／'+STEP+(LASTERR?'／'+LASTERR:'')+'</p>';
+let STEP='開始前', LASTERR='';
+function showHelp(code){$('h-title').textContent=code===1?'📍 位置の許可が ありません':(code===9?'⚠ プログラムが 止まりました':'📍 位置が わかりません');$('h-body').innerHTML=(code===9?'<p class="sub">「読み直す」を 押してください。直らない時は この画面の 写真を 送ってください。</p>':helpBody(code))+DIAG();
   // 許可が無い時は「読み直す」を主ボタンに（許可が戻った後は読み直しが要るため）
   $('h-retry').className=code===1?'w':'';$('h-reload').className=code===1?'':'w';
   closeCard();$('help').style.display='block';}
 function hideHelp(){$('help').style.display='none';}
-function fail(e){const code=e&&e.code===1?1:2; failKind=code;
+function fail(e){const code=e&&e.code===1?1:2; failKind=code; STEP='位置の失敗'+(e&&e.code?e.code:'');
   $('top').textContent=(code===1?'📍 位置の許可が ありません':'📍 位置が わかりません')+'　▶ 直し方';$('top').classList.add('err');
   $('top').onclick=()=>showHelp(code); if(!pos)showHelp(code);}
-function startWatch(){
+let wd=null;
+function startWatch(){STEP='位置を待つ';
   if(!navigator.geolocation){fail();return;}
+  clearTimeout(wd);wd=setTimeout(()=>{if(!pos&&!failKind)fail({code:3});},30000);
   if(watchId!=null)navigator.geolocation.clearWatch(watchId);
   watchId=navigator.geolocation.watchPosition(p=>onFix(p.coords.latitude,p.coords.longitude,p.coords.heading,p.coords.speed),fail,{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
 }
-async function begin(isDemo){
+window.onerror=(m,src,l)=>{LASTERR=String(m).slice(0,80)+(l?' 行'+l:'');$('top').textContent='⚠ プログラムが 止まりました　▶ 直し方';$('top').classList.add('err');$('top').onclick=()=>showHelp(9);if(!pos||$('start').style.display!=='none')showHelp(9);};
+async function begin(isDemo){STEP='はじめる';
   demo=isDemo;voiceOn=true;$('start').style.display='none';
   try{const u=new SpeechSynthesisUtterance('はじめます');u.lang='ja-JP';speechSynthesis.speak(u);}catch(e){}
   try{if(navigator.wakeLock)await navigator.wakeLock.request('screen');}catch(e){}
