@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="robots" content="noindex,nofollow">
+<title>ドライバー地図 試作3.27</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;background:#fff6e5;color:#4a3b2a;font-family:"Hiragino Maru Gothic ProN","Hiragino Sans",system-ui,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0;overflow:hidden;background:#e9f3dc}
+#rot{position:absolute;left:50%;top:50%;width:260vmax;height:260vmax;margin-left:-130vmax;margin-top:-130vmax;transform-origin:50% 50%;will-change:transform}
+#map{width:100%;height:100%;background:#e9f3dc}
+.leaflet-control-attribution{display:none}
+.pin{width:44px;height:52px;position:relative}
+.pin svg{position:absolute;inset:0}
+.pin span{position:absolute;left:0;right:0;top:6px;text-align:center;font-size:22px;line-height:1;z-index:2}
+.pin.t{transform:scale(1.35);transform-origin:22px 51px}
+.car{width:80px;height:80px;display:flex;align-items:center;justify-content:center}
+#ui{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) 14px max(12px,env(safe-area-inset-bottom))}
+#ui>*{pointer-events:auto}
+#top{align-self:center;background:#fff;border:3px solid #a0d8ef;color:#2a6f8f;border-radius:24px;padding:4px 16px;font-size:17px;font-weight:800}
+#big{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:6px;border:0;background:none;font:inherit;color:inherit;padding:0}
+#arrow{width:34vw;max-width:150px;height:34vw;max-height:150px}
+#dist{font-size:20vw;font-weight:900;color:#2f3e5c;line-height:1;white-space:nowrap;text-shadow:0 3px 0 #fff,3px 0 0 #fff,-3px 0 0 #fff,0 -3px 0 #fff,2px 2px 0 #fff,-2px -2px 0 #fff,2px -2px 0 #fff,-2px 2px 0 #fff}
+#dist small{font-size:.45em}
+#badges{display:flex;justify-content:center;gap:8px;margin-top:4px;flex-wrap:wrap}
+.tag{border-radius:18px;padding:5px 12px;font-size:17px;font-weight:900;box-shadow:0 3px 0 rgba(0,0,0,.12);white-space:nowrap}
+.tag.nb{background:#fff;color:#2a6f8f;border:2px solid #a0d8ef}
+.tag.none{white-space:normal;text-align:center;word-break:keep-all;overflow-wrap:anywhere}
+.ok{background:#a8e6cf;color:#1f5c42}.un{background:#ffe08a;color:#6b5200}.wh{background:#fff;color:#4a3b2a}
+#spacer{flex:1;pointer-events:none}
+.lbl{position:absolute;left:50%;top:52px;transform:translateX(-50%);background:#fff;color:#2f3e5c;border-radius:7px;padding:1px 5px;font-size:12px;line-height:1.2;font-weight:900;text-align:center;white-space:nowrap;box-shadow:0 2px 0 rgba(0,0,0,.18);pointer-events:none}
+.lbl.o{background:#fff8e8;color:#6b5200;font-weight:700}
+#edge{display:none;position:absolute;transform:translate(-50%,-50%);background:#fff8e8;border:3px solid #f7c59f;border-radius:20px;padding:6px 12px;font-size:19px;font-weight:900;color:#6b5200;white-space:nowrap;box-shadow:0 3px 0 rgba(0,0,0,.15);z-index:5}
+#next{background:#fff;border:3px solid #f7c59f;border-radius:20px;min-height:54px;display:flex;align-items:center;justify-content:center;gap:12px;font-size:21px;font-weight:800}
+#kinds{display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1fr;gap:7px;margin-top:10px}
+#c-nb .go{white-space:nowrap;display:inline-block;margin:2px 4px;padding:3px 10px;border-radius:14px;border:2px solid #f7c59f;background:#fff;font:inherit;color:inherit}
+.k,.mk{height:92px;border-radius:26px;background:#fff;border:3px solid #f7c59f;font-size:min(50px,12.5vw);box-shadow:0 5px 0 #f1b98c;font-family:inherit}
+.k.on{background:#ff8a5c;border-color:#ff8a5c;box-shadow:0 5px 0 #d96f45}
+.k,.mk{padding:0;min-width:0}.mk{background:#2a6fdb;border-color:#2a6fdb;box-shadow:0 5px 0 #1d4fa0}
+#src{font-size:9px;color:#6b5a48;text-align:center;margin-top:5px}
+#start{position:fixed;inset:0;background:#fff6e5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;z-index:20}
+#go{border:0;border-radius:50%;width:66vw;height:66vw;max-width:280px;max-height:280px;font:inherit;font-size:36px;font-weight:900;background:#ff8a5c;color:#fff;box-shadow:0 10px 0 #d96f45}
+#go span{display:block;font-size:80px;line-height:1}
+#hint{font-size:18px;color:#8a7a66;font-weight:700}
+#demo{border:0;background:none;font:inherit;font-size:15px;color:#b0a090;text-decoration:underline}
+#dim{position:fixed;inset:0;background:rgba(47,62,92,.35);z-index:30;display:none}
+#card{position:fixed;left:18px;right:18px;top:18vh;background:#fff6e5;border-radius:36px;padding:24px 20px 20px;z-index:31;box-shadow:0 14px 0 #e1cfae;text-align:center;display:none}
+#card .ico{font-size:88px;line-height:1}
+#card .nm{font-size:24px;font-weight:900;margin:4px 0 2px;min-height:30px}
+#card .ty{font-size:19px;font-weight:900;color:#1f5c42;margin-top:6px}
+#card .nb{font-size:17px;font-weight:800;color:#2a6f8f;margin:4px 0 0;line-height:1.4}
+#card .d{font-size:60px;font-weight:900;color:#2f3e5c;line-height:1.1}
+#card .d small{font-size:28px}
+#card .tags{display:flex;justify-content:center;gap:10px;margin:12px 0 18px}
+#card .tags .tag{font-size:17px;padding:5px 12px;white-space:nowrap}
+#viabtn{width:100%;height:76px;border:0;border-radius:26px;background:#2a6fdb;color:#fff;font:inherit;font-size:25px;font-weight:900;box-shadow:0 6px 0 #1d4fa0;margin-bottom:12px}
+#v-alt{height:52px;border:3px solid #f7c59f;border-radius:18px;background:#fff;font:inherit;font-size:17px;font-weight:900;color:#4a3b2a;flex-shrink:0}
+#gobtn{width:100%;height:88px;border:0;border-radius:30px;background:#ff8a5c;color:#fff;font:inherit;font-size:32px;font-weight:900;box-shadow:0 6px 0 #d96f45}
+#close{position:absolute;top:14px;right:18px;width:44px;height:44px;border:0;border-radius:50%;background:#fff;font-size:26px;font-weight:900;color:#8a7a66}
+/* 3.9：位置が取れない時の案内 */
+#help{position:fixed;left:14px;right:14px;top:max(70px,calc(env(safe-area-inset-top) + 60px));background:#fff6e5;border:4px solid #f7c59f;border-radius:30px;padding:18px 16px 16px;z-index:32;box-shadow:0 10px 0 #e1cfae;display:none;max-height:80vh;overflow:auto}
+#help h2{margin:0 0 10px;font-size:24px;color:#a32d2d;text-align:center}
+#help ol{margin:0 0 12px;padding-left:26px;font-size:18px;font-weight:700;line-height:1.5}
+#help li b{color:#2a6f8f}
+#help .sub{font-size:15px;color:#6b5a48;font-weight:700;margin:0 0 12px}
+#help .row{display:flex;flex-wrap:wrap;gap:10px}
+#help button{flex:1 1 40%;min-width:110px;height:60px;border:0;border-radius:22px;font:inherit;font-size:18px;font-weight:900;padding:0 4px;white-space:nowrap;background:#ff8a5c;color:#fff;box-shadow:0 5px 0 #d96f45}
+#help button.w{background:#fff;color:#4a3b2a;border:3px solid #f7c59f;box-shadow:0 5px 0 #f1b98c}
+#top.err{cursor:pointer;border-color:#f7c59f;background:#fff8e8;color:#a32d2d;box-shadow:0 3px 0 rgba(0,0,0,.12)}
+@media (max-height:600px){#top{font-size:15px}#help{top:max(85px,calc(env(safe-area-inset-top) + 75px));padding:12px 12px 12px;max-height:84vh}#help h2{font-size:20px;margin-bottom:6px}#help ol{font-size:15px;line-height:1.35;margin-bottom:8px}#help .sub{font-size:13px;margin-bottom:8px}#help button{height:52px;font-size:16px}}
+/* 3.11：位置が取れるまでの待ち画面。うその場所（東京の地図・自分の印・横棒）を見せない */
+#wait{position:fixed;inset:0;background:#fff6e5;z-index:15;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center}
+#wait .big{font-size:34px;font-weight:900;color:#2f3e5c;line-height:1.35}
+#wait .big.err{color:#a32d2d}
+#wait .sub{font-size:18px;font-weight:700;color:#6b5a48;line-height:1.5}
+#wait .dots{display:flex;gap:12px}
+#w-btns{display:none;flex-wrap:wrap;gap:10px;justify-content:center;width:100%;max-width:360px}
+#w-btns button{flex:1 1 40%;min-width:120px;height:60px;border:0;border-radius:22px;font:inherit;font-size:18px;font-weight:900;background:#ff8a5c;color:#fff;box-shadow:0 5px 0 #d96f45}
+#w-btns button.w{background:#fff;color:#4a3b2a;border:3px solid #f7c59f;box-shadow:0 5px 0 #f1b98c}
+#wait.err .dots{display:none}#wait.err #w-btns{display:flex}
+#wait .dots i{width:18px;height:18px;border-radius:50%;background:#ff8a5c;animation:bl 1.2s infinite}
+#wait .dots i:nth-child(2){animation-delay:.2s}#wait .dots i:nth-child(3){animation-delay:.4s}
+@keyframes bl{0%,80%,100%{opacity:.25;transform:scale(.8)}40%{opacity:1;transform:scale(1.1)}}
+#ui.nopos #big,#ui.nopos #badges,#ui.nopos #next,#ui.nopos #edge{visibility:hidden}
+/* 3.11：走るまね（デモ）の間は大きく「デモ」と出す */
+#top.demo{background:#a32d2d;border-color:#a32d2d;color:#fff;font-size:22px;letter-spacing:.08em}
+@media (max-width:340px){#top.demo{font-size:17px;letter-spacing:0}}
+.saf{display:block;width:100%;box-sizing:border-box;margin:0 0 10px;padding:16px 8px;border:0;border-radius:22px;font:inherit;font-size:20px;font-weight:900;text-align:center;text-decoration:none;background:#2a6f8f;color:#fff;box-shadow:0 5px 0 #1d5069}
+#help button.saf{display:block;width:100%;height:64px;margin-bottom:12px;font-size:20px;background:#2a6f8f;box-shadow:0 5px 0 #1d5069}
+.safmsg{text-align:left}.safmsg:empty{display:none}
+#inapp{display:none;margin:0 20px;background:#fff;border:3px solid #a32d2d;border-radius:20px;padding:12px 14px;font-size:17px;font-weight:800;color:#a32d2d;line-height:1.5;text-align:center}
+#start{overflow-y:auto;justify-content:safe center}#start>*{flex-shrink:0}
+/* 3.18：行き先と道順 */
+#rt{align-self:center;max-width:100%;margin-top:6px;min-height:46px;border:3px solid #ff8a5c;background:#fff;color:#a3461f;border-radius:23px;padding:4px 16px;font:inherit;font-size:18px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:0}
+#rt.off{background:#a32d2d;border-color:#a32d2d;color:#fff}
+#ui.nopos #rt{visibility:hidden}
+/* 3.19：声が出ない時のボタンと、位置が止まった時の古い数字 */
+#vo{display:none;align-self:center;margin-top:6px;min-height:46px;border:0;background:#a32d2d;color:#fff;border-radius:23px;padding:4px 18px;font:inherit;font-size:18px;font-weight:900;flex-shrink:0}
+#ui.stale #big,#ui.stale #next,#ui.stale #edge,#ui.stale #badges{opacity:.3}
+.tag.rd{background:#2a6fdb;color:#fff}
+/* 3.20：大型の駐車・前の道・高さと幅の制限・自分の記録 */
+.tag.ng{background:#a32d2d;color:#fff}
+#next{flex-wrap:wrap;padding:2px 6px}
+.alt{background:#a8e6cf;color:#1f5c42;border-radius:14px;padding:3px 10px;white-space:nowrap;font-weight:900}
+#card{max-height:80vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#card .tags{flex-wrap:wrap}
+#c-rec{display:flex;gap:8px;margin:0 0 6px}
+#c-rec button{flex:1;min-height:54px;border:3px solid #f7c59f;border-radius:16px;background:#fff;font:inherit;font-size:15px;font-weight:900;color:#4a3b2a;padding:2px;line-height:1.25}
+#c-rec button.on{background:#2f3e5c;color:#fff;border-color:#2f3e5c}
+@media (max-width:340px){#c-rec{gap:5px}#c-rec button{font-size:12px;border-width:2px}}
+#c-rm{font-size:13px;font-weight:700;color:#6b5a48;min-height:18px;margin-bottom:8px}
+#v-w{font-size:17px;font-weight:900;border-radius:16px;padding:8px 12px;line-height:1.4}
+#v-w.g{background:#e3f6ec;color:#1f5c42}#v-w.y{background:#ffe08a;color:#6b5200}#v-w.r{background:#a32d2d;color:#fff}#v-w:empty{display:none}
+.lim{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#a32d2d;color:#fff;border:2px solid #fff;border-radius:10px;padding:1px 6px;font-size:13px;font-weight:900;white-space:nowrap;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+@media (max-height:620px){#rview{overflow-y:auto;gap:6px}#rview>*{flex-shrink:0}#rview #v-map{flex:none;height:150px;order:4}#rview .big2{order:3;height:56px;font-size:21px}#rview .note{order:5}#v-w{font-size:15px;padding:6px 10px}}
+@media (max-height:600px){#card{top:8vh;padding:14px 16px 14px;max-height:88vh}#card .ico{font-size:52px}#card .d{font-size:44px}#gobtn{height:66px;font-size:26px}#viabtn{height:58px;font-size:21px}}
+.full{position:fixed;inset:0;background:#fff6e5;z-index:33;display:none;flex-direction:column;gap:10px;padding:max(12px,env(safe-area-inset-top)) 14px max(12px,env(safe-area-inset-bottom))}
+.full .hd{display:flex;align-items:center;justify-content:space-between;font-size:24px;font-weight:900;color:#2f3e5c}
+.full .x{width:48px;height:48px;border:0;border-radius:50%;background:#fff;font-size:26px;font-weight:900;color:#6b5a48}
+#d-form{display:flex;gap:8px}
+#d-q{flex:1;min-width:0;height:58px;border:3px solid #f7c59f;border-radius:18px;padding:0 12px;font:inherit;font-size:20px;font-weight:800;background:#fff;color:#2f3e5c;user-select:text;-webkit-user-select:text}
+#d-go,.big2{border:0;border-radius:18px;background:#ff8a5c;color:#fff;font:inherit;font-size:20px;font-weight:900;padding:0 16px;box-shadow:0 4px 0 #d96f45}
+.two{display:flex;gap:8px}.two button{flex:1;height:52px;border:3px solid #f7c59f;border-radius:18px;background:#fff;font:inherit;font-size:17px;font-weight:900;color:#4a3b2a}
+.two button.on{background:#2a6fdb;border-color:#2a6fdb;color:#fff}
+#d-msg{font-size:18px;font-weight:800;color:#6b5a48;line-height:1.45}#d-msg.err{color:#a32d2d}#d-msg:empty{display:none}
+#d-list{flex:1;overflow-y:auto;min-height:0;-webkit-overflow-scrolling:touch}
+.di{display:flex;width:100%;align-items:center;gap:10px;min-height:62px;margin-bottom:8px;border:3px solid #f7c59f;border-radius:18px;background:#fff;font:inherit;font-size:19px;font-weight:800;color:#2f3e5c;text-align:left;padding:8px 12px}
+.di span{flex:1;min-width:0;overflow-wrap:anywhere}.di em{font-style:normal;font-size:15px;color:#2a6f8f}.di small{font-size:15px;color:#6b5a48;white-space:nowrap}
+.note{font-size:12px;color:#6b5a48;line-height:1.45}.note a{color:#2a6f8f}
+#v-map{flex:1;min-height:120px;border-radius:22px;background:#e9f3dc}
+#v-t{font-size:22px;font-weight:900;color:#2f3e5c;overflow-wrap:anywhere;line-height:1.3}#v-d{font-size:26px;font-weight:900;color:#a3461f}
+#rview .big2{height:72px;font-size:26px;border-radius:26px}
+@media (max-height:600px){#arrow{width:84px;height:84px}#dist{font-size:min(20vw,76px)}#badges{gap:5px}.tag{font-size:14px;padding:3px 9px}#next{min-height:42px;font-size:18px}.k,.mk{height:64px;font-size:34px}#kinds{margin-top:7px}}
+@media (max-height:440px){#top{font-size:13px;padding:2px 12px}#big{margin-top:0}#arrow{width:56px;height:56px}#dist{font-size:52px}#next{min-height:34px;font-size:16px}.k,.mk{height:50px;font-size:28px;border-radius:18px}#src{margin-top:3px}}
+@media (max-height:500px){.full{gap:6px;overflow-y:auto}#d-list{flex:none;overflow:visible}#rview .big2{height:52px;font-size:20px;flex-shrink:0;order:3}#v-map{order:4;flex:none;height:170px}#rview .note{order:5}#v-t{font-size:17px}#v-d{font-size:19px}#vo{min-height:36px;font-size:15px;margin-top:3px}#rt{min-height:36px;font-size:15px;margin-top:3px;padding:2px 12px}}
+#h-form{display:flex;gap:8px}#h-go{border:0;border-radius:18px;background:#ff8a5c;color:#fff;font:inherit;font-size:20px;font-weight:900;padding:0 14px;box-shadow:0 4px 0 #d96f45}
+#h-l .di .t{flex:1;min-width:0}#h-l .tg{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}#h-l .tag{flex:none;font-size:14px;padding:3px 8px;box-shadow:none;white-space:normal}
+#h-q{flex:1;min-width:0;box-sizing:border-box;height:66px;border:4px solid #2a6fdb;border-radius:20px;padding:0 14px;font:inherit;font-size:22px;font-weight:800;background:#fff;color:#2f3e5c;user-select:text;-webkit-user-select:text}
+#h-m{font-size:19px;font-weight:800;color:#6b5a48;line-height:1.5}#h-m b{color:#2f3e5c}#h-l{flex:1;overflow-y:auto;min-height:0;-webkit-overflow-scrolling:touch}
+</style></head><body>
+<script>window.onerror=function(m,s,l){var t=document.getElementById('hint');if(t){t.textContent='⚠ プログラムが 止まりました：'+m+'（行'+l+'）。「読み直す」か、電波の ある所で もういちど';t.style.color='#a32d2d';}};</script>
+<div id="stage"><div id="rot"><div id="map"></div></div></div>
+<div id="ui" class="nopos">
+ <div id="top">⬆ 進む向き</div>
+ <button id="rt">🏁 行き先を 決める</button>
+ <button id="vo">🔇 声が 出ていません　▶ 押す</button>
+ <button id="big" aria-live="polite"><svg id="arrow" viewBox="0 0 100 100"></svg><div id="dist">—</div></button>
+ <div id="badges"></div>
+ <div id="spacer"></div>
+ <div id="next"></div>
+ <div id="kinds"><button class="k on" data-k="0">🚻</button><button class="k" data-k="1">♨️</button><button class="k" data-k="2" aria-label="コインランドリー">🧺</button><button class="k" data-k="3" aria-label="ガソリンスタンド">⛽</button><button class="mk" id="mic" aria-label="話して さがす">🎤</button></div>
+ <div id="edge"></div><div id="src">地図：国土地理院 ／ 場所：© OpenStreetMap contributors・公式情報 ／ 名前の検索：Photon ／ <span id="s-d">距離は直線のめやす</span></div>
+</div>
+<div id="wait"><div class="dots"><i></i><i></i><i></i></div><div class="big" id="w-big">今いる場所を<br>探しています</div><div class="sub" id="w-sub">そのまま お待ちください。<br>「許可しますか」の 窓が 出たら「許可」を 押してください。</div><div id="w-btns"><button id="w-help">▶ 直し方を 見る</button><button id="w-retry" class="w">もういちど</button><button id="w-reload" class="w">読み直す</button></div></div>
+<div id="start">
+ <svg width="200" height="105" viewBox="0 0 150 78"><rect x="8" y="22" width="80" height="40" rx="8" fill="#ffb27a"/><rect x="88" y="34" width="44" height="28" rx="8" fill="#ff8a5c"/><rect x="96" y="40" width="22" height="14" rx="4" fill="#dff5ff"/><circle cx="30" cy="66" r="10" fill="#4a3b2a"/><circle cx="30" cy="66" r="4" fill="#fff"/><circle cx="110" cy="66" r="10" fill="#4a3b2a"/><circle cx="110" cy="66" r="4" fill="#fff"/><circle cx="34" cy="40" r="4" fill="#4a3b2a"/><circle cx="62" cy="40" r="4" fill="#4a3b2a"/><path d="M36 50 Q48 60 60 50" stroke="#4a3b2a" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+ <button id="go"><span>🚻</span>はじめる</button>
+ <div id="hint">押すと すぐ 声が 出ます</div>
+ <div id="inapp">アプリの中の 画面では<br>位置が とれない事が あります<div id="ia-btns" style="margin-top:10px"></div></div>
+ <button id="demo">走るまね（デモ）</button>
+</div>
+<div id="help">
+ <h2 id="h-title">📍 位置の許可が ありません</h2>
+ <div id="h-body"></div>
+ <div class="row"><button id="h-retry">もういちど</button><button id="h-reload" class="w">読み直す</button><button id="h-close" class="w">とじる</button></div>
+</div>
+<div id="dim"></div>
+<div id="card"><button id="close">×</button><div class="ico" id="c-ico">🚻</div><div class="ty" id="c-ty"></div><div class="nm" id="c-nm"></div><div class="nb" id="c-nb"></div><div class="d" id="c-d"></div><div class="tags" id="c-tags"></div><div id="c-rec"><button data-r="1">🚚 大型<br>止められた</button><button data-r="0">🚚 大型<br>だめだった</button><button data-r="c">🚫<br>閉まっていた</button></div><div id="c-rm"></div><button id="viabtn"></button><button id="gobtn">🗺 Google マップで 行く</button></div>
+<div id="hea" class="full">
+ <div class="hd"><span>🎤 話して さがす</span><button class="x" id="h-x" aria-label="とじる">×</button></div>
+ <form id="h-form"><input id="h-q" type="text" enterkeyhint="search" autocomplete="off" autocapitalize="off" placeholder="ここに 入ります"><button id="h-go">さがす</button></form>
+ <div id="h-m" aria-live="polite"></div>
+ <div id="h-l"></div>
+ <div class="note">言葉は iPhone の キーボードが 字に します。場所の 名前は 国土地理院と Photon へ 送ります。</div>
+</div>
+<div id="dst" class="full">
+ <div class="hd"><span>🏁 どこへ 行きますか</span><button class="x" id="d-x" aria-label="とじる">×</button></div>
+ <form id="d-form"><input id="d-q" type="text" enterkeyhint="search" autocomplete="off" autocapitalize="off" placeholder="🎤 話す か 字で 入れる"><button id="d-go">さがす</button></form>
+ <div class="two"><button id="d-h1" class="on">🛣 高速も 使う</button><button id="d-h0">🚚 下の道だけ</button></div>
+ <div id="d-msg"></div>
+ <div id="d-list"></div>
+ <div class="note">今の場所と 行き先を、道順サービス（FOSSGIS・ドイツ）へ 送ります。さがす 言葉は 国土地理院と Photon（名前の検索）へ 送ります。Photon へは、今いる所を 約1km に 丸めた 数字も 送ります。寄る所も 道順サービスへ 送ります。<br>道：© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>・Valhalla ／ <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">地図の まちがいを 知らせる</a> ／ <a href="https://aka-ips.github.io/app-policies/crane/support.html" target="_blank" rel="noopener">問い合わせ</a></div>
+</div>
+<div id="rview" class="full">
+ <div class="hd"><span>この 道で いいですか</span><button class="x" id="v-x" aria-label="もどる">×</button></div>
+ <div id="v-t"></div><div id="v-d"></div><div id="v-w"></div><div id="v-map"></div>
+ <div class="note" style="font-size:14px;font-weight:700">大型車の 寸法（高さ3.8m・幅2.5m・長さ12m・25t）で たのんだ 道です。高さと 幅の 制限は、地図に 入っている 分だけ 調べています。入っていない 低い橋や 狭い道が 残る事が あります。<b>標識を 先に 見てください。</b>渋滞は 時間に 入っていません。</div>
+ <button id="v-ok" class="big2">➡ この 道で 行く</button>
+ <button id="v-alt"></button>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const KIND=['トイレ','お風呂','コインランドリー','ガソリンスタンド'], ICON=['🚻','♨️','🧺','⛽'];
+let limLayer=null, limKey='';
+let beginAt=0, places=[], kind=0, pos=null, heading=0, lastFix=null, target=null, locked=null, spoken={}, lastSpeak=0, voiceOn=false, demo=false, map, carM, pins=[], pinLayer;
+
+const rad=d=>d*Math.PI/180;
+function distKm(a,b,c,d){const x=rad(d-b)*Math.cos(rad((a+c)/2)),y=rad(c-a);return Math.sqrt(x*x+y*y)*6371;}
+function bearing(a,b,c,d){const y=Math.sin(rad(d-b))*Math.cos(rad(c)),x=Math.cos(rad(a))*Math.sin(rad(c))-Math.sin(rad(a))*Math.cos(rad(c))*Math.cos(rad(d-b));return (Math.atan2(y,x)*180/Math.PI+360)%360;}
+const rel=(b,h)=>((b-h+540)%360)-180;
+// 3.21：営業時間を「24時間」「◯時まで」と出す。読める形：24/7、07:00-22:00、Mo-Sa 07:00-21:00; Su off、Mo-Fr 08:00-20:00; Sa,Su 09:00-18:00 など。読めない形は 不明
+const OHD=['Su','Mo','Tu','We','Th','Fr','Sa'];
+function ohDay(h,dw){let res=null,tm=0;  // 検品1回目 中1：PH（祝日）で始まる決まりがあれば 不明。休みの決まりしか無い時も 不明
+  for(let part of h.split(';')){part=part.replace(/,\s*PH|PH\s*,/g,'').trim();if(!part)continue;if(/PH/.test(part))return null;
+    const m=part.match(/^((?:(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:\s*-\s*(?:Mo|Tu|We|Th|Fr|Sa|Su))?\s*,?\s*)+)?\s*(off|closed|(?:\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}\s*,?\s*)+)$/);
+    if(!m)return null;let on=!m[1];
+    if(m[1])for(const d of m[1].match(/(Mo|Tu|We|Th|Fr|Sa|Su)(\s*-\s*(Mo|Tu|We|Th|Fr|Sa|Su))?/g)){const x=d.split('-').map(y=>OHD.indexOf(y.trim())),a=x[0],b=x.length>1?x[1]:a;if(a<=b?(dw>=a&&dw<=b):(dw>=a||dw<=b))on=true;}
+    if(res===null)res=[];if(!/^(off|closed)$/.test(m[2]))tm=1;if(!on)continue;
+    if(/^(off|closed)$/.test(m[2])){res=[];continue;}
+    res=[];for(const t of m[2].match(/\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}/g)){const n=t.match(/\d+/g).map(Number),a=n[0]*60+n[1];let b=n[2]*60+n[3];if(n[0]>24||n[2]>29||n[1]>59||n[3]>59)return null;if(b<=a)b+=1440;res.push([a,b]);}}
+  return tm?res:null;}
+const ohAll=h=>[0,1,2,3,4,5,6].every(d=>{const a=ohDay(h,d);return a&&a.some(r=>r[1]-r[0]>=1440);});
+// st：24h／open（until＝閉まる時刻の分、left＝あと何分）／closed／unk
+function hoursInfo(h,now){h=(h||'').trim();if(!h)return {st:'unk'};if(/^24\/7$/.test(h))return {st:'24h'};
+  const dw=now.getDay(),t=now.getHours()*60+now.getMinutes(),a=ohDay(h,dw),y=ohDay(h,(dw+6)%7);if(!a||!y)return {st:'unk'};
+  if(ohAll(h))return {st:'24h'};  // 「24時間」は、毎日が24時間の時だけ
+  for(const r of y)if(r[1]>1440&&t<r[1]-1440)return {st:'open',until:r[1]-1440,left:r[1]-1440-t};
+  for(const r of a)if(t>=r[0]&&t<r[1])return {st:'open',until:r[1]%1440||1440,left:r[1]-t,next:r[1]>1440};
+  return {st:'closed'};}
+function openNow(h,now){const s=hoursInfo(h,now).st;return s==='unk'?null:s!=='closed';}
+const untilW=(i,v)=>{const u=i.until,hh=Math.floor(u/60)%24||(u===1440?24:0),mm=u%60,pre=i.next?(hh<=5?'深夜':'あす'):'';return pre+hh+'時'+(mm?mm+'分':'')+(v?'まで':' まで');};
+const hoursKey=p=>hoursInfo(p[5],new Date()).st;
+// 3.12：分かる事だけを言う。3.21：ガソリンスタンドは、時間が分からない時も「不明」と出す。カードは、どの種類も「不明」と出す
+function hoursTag(p,card){const i=hoursInfo(p[5],new Date());
+  if(i.st==='24h')return '<span class="tag wh">🕒 24時間</span>';
+  if(i.st==='open')return i.left<=30?'<span class="tag un">🕒 あと'+i.left+'分で 閉まる</span>':'<span class="tag wh">🕒 '+untilW(i,0)+'</span>';
+  if(i.st==='closed')return '<span class="tag ng">🕒 いまは 閉まっている</span>';
+  return card||p[2]===3?'<span class="tag un">🕒 時間は 不明</span>':'';}
+function hoursSay(p,sh){const i=hoursInfo(p[5],new Date());
+  if(i.st==='24h')return '24時間。';
+  if(i.st==='open')return i.left<=30?'あと'+i.left+'分で、閉まります。':untilW(i,1)+'。';
+  if(i.st==='closed')return 'いまは、閉まっています。';
+  return p[2]===3&&!sh?'営業時間は、不明です。':'';}
+const parkOf=p=>p[7]===1;
+// 3.20：自分の記録（この電話の中だけ。外へは送らない）。{場所:{t:1 大型止められた／0 だめだった, c:閉まっていた時刻}}
+const QK='dmap_rec', CLOSEMS=12*3600e3;let REC={};
+try{const o=JSON.parse(localStorage.getItem(QK)||'{}');if(o&&typeof o==='object'&&!Array.isArray(o))for(const k of Object.keys(o).slice(0,2000)){const v=o[k],r={};if(!v||typeof v!=='object')continue;if(v.t===0||v.t===1)r.t=v.t;if(typeof v.c==='number'&&isFinite(v.c)&&v.c<=Date.now()&&Date.now()-v.c<CLOSEMS)r.c=v.c;if('t' in r||'c' in r)REC[k]=r;}}catch(e){REC={};}
+const saveRec=()=>{try{localStorage.setItem(QK,JSON.stringify(REC));}catch(e){}};
+const recOf=p=>REC[p[0]+','+p[1]]||{};
+const closedRec=p=>{const c=recOf(p).c;return c!=null&&Date.now()-c<CLOSEMS;};
+// 大型が止められるか：my1・my0 自分の記録／ok データに印あり／ng 止められない／park 駐車場はあるが大型は不明／unk 駐車場も不明
+const truckKey=p=>{const t=recOf(p).t;return t===1?'my1':t===0?'my0':p[4]===1?'ok':p[4]===2?'ng':p[2]===3?'gun':parkOf(p)?'park':'unk';};
+const truckOK=p=>{const k=truckKey(p);return k==='ok'||k==='my1';};
+const TRT={ok:['ok','🚚 大型OK'],my1:['ok','🚚 大型OK（自分の記録）'],ng:['ng','🚚 大型は 止められません'],my0:['ng','🚚 大型は だめ（自分の記録）'],park:['un','🅿 あり・🚚 大型は 不明'],unk:['un','🅿 駐車場は 不明'],gun:['un','🚚 大型は 不明']};
+const TRS={ok:'大型オーケー。',my1:'大型オーケー。前に、止められた所です。',ng:'大型車は、止められません。',my0:'大型車は、止められません。前に、止められなかった所です。',park:'駐車場あり。大型車が止められるかは、不明です。',unk:'駐車場があるかは、不明です。',gun:'大型車が入れるかは、不明です。'};
+const TRS2={ok:'大型オーケー。',my1:'大型オーケー。',ng:'大型は、止められません。',my0:'大型は、止められません。',park:'大型は、不明。',unk:'駐車場は、不明。',gun:'大型は、不明。'};
+// 前の道の広さ（p[9]：0不明 1広い 2せまいかも 3せまい）。分かる時だけ言う
+const roadTag=p=>p[9]>=2?'<span class="tag un">⚠ 前の道 せまいかも</span>':'';
+const roadSay=(p,sh)=>p[9]>=2?(sh?'前の道、せまいかも。':'前の道が、せまいかもしれません。'):'';
+const truckTag=p=>{const t=TRT[truckKey(p)];return '<span class="tag '+t[0]+'">'+t[1]+'</span>'+roadTag(p);};
+const truckSay=(p,sh)=>roadSay(p,sh)+(sh?TRS2:TRS)[truckKey(p)];
+// 種類の言葉（データの p[6]。無ければ 0）
+const TYPEW=[['公衆トイレ','道の駅の トイレ','コンビニの トイレ','ガソリンスタンドの トイレ','サービスエリアの トイレ','駅の トイレ','ホテルの トイレ','公園の トイレ','サービスエリア'],
+             ['お風呂','道の駅の お風呂','温泉','銭湯'],['コインランドリー'],['ガソリンスタンド','セルフの ガソリンスタンド']];
+const TYPES=[['公衆トイレ','道の駅','コンビニ','スタンド','SA・PA','駅','ホテル','公園','SA・PA'],['お風呂','道の駅','温泉','銭湯'],['コインランドリー'],['スタンド','セルフ']];
+const typeWord=p=>TYPEW[p[2]][p[6]||0], typeShort=p=>TYPES[p[2]][p[6]||0];
+// 近くの物：p[8] は [種類, 名前] の並び。種類 c コンビニ f 食事 l コインランドリー b お風呂 g スタンド s 駅 p 駐車場
+const NBI={c:'🏪',f:'🍽',l:'🧺',b:'♨️',g:'⛽',s:'🚉',p:'🅿'};
+const nbList=p=>(p[8]||[]).filter(x=>Array.isArray(x)&&x.length===2);
+const storeOf=p=>{const n=nbList(p);return (p[2]===0&&p[6]===2&&!p[3]&&n.length&&n[0][0]==='c')?n[0][1]:'';};  // 名無しのコンビニのトイレは店の名前
+// 3.21：ガソリンスタンドは会社の名前も言う（使えるカードが会社で違うため）
+const BRV=[[/エネオス|ENEOS|エッソ|モービル|ゼネラル/i,'エネオス'],[/出光|アポロ/,'いでみつ'],[/シェル/,'シェル'],[/コスモ/,'コスモ'],[/宇佐美/,'うさみ'],[/キグナス/,'キグナス'],[/ホクレン/,'ホクレン'],[/ソラト|太陽石油/,'ソラト'],[/^JA|ＪＡ/,'ジェイエー']];
+const brandSay=p=>{if(p[2]!==3)return '';const b=BRV.find(x=>x[0].test(p[3]||''));return b?'、'+b[1]:'';};
+const typeSay=p=>typeWord(p).replace(/ /g,'')+brandSay(p)+(storeOf(p)&&storeOf(p)!=='コンビニ'?'、'+storeOf(p).replace(/-/g,''):'');
+const nearOf=p=>{const n=nbList(p);return (storeOf(p)?n.slice(1):n).slice(0,3);};  // 店の名前を名前に使った時は「近く」から外す
+const nearTag=p=>nearOf(p).slice(0,2).map(x=>'<span class="tag nb">'+(NBI[x[0]]||'')+' '+x[1]+'</span>').join('');
+const nearSay=p=>{const n=nearOf(p).map(x=>x[1].replace(/-/g,''));return n.length?'近くに、'+n.join('、')+'。':'';};  // 声では「-」を読まない
+const pid=p=>p[0]+','+p[1];
+// 3.21：カードの「近く」のお風呂・コインランドリー・ガソリンスタンドは、押すとその所のカードに移る（250m 以内で、いちばん近い所）
+const NBK={b:1,l:2,g:3};
+function nbPlace(p,n){const k=NBK[n];let b=null,bd=0.25;if(k==null)return null;for(const q of places){if(q[2]!==k||Math.abs(q[0]-p[0])>0.004||Math.abs(q[1]-p[1])>0.004||q===p)continue;const d=distKm(p[0],p[1],q[0],q[1]);if(d<bd){bd=d;b=q;}}return b;}
+const distShort=d=>d<1?Math.max(10,Math.round(d*100)*10)+'m':(d<10?d.toFixed(1):Math.round(d))+'km';
+const nameOf=p=>(p[3]||storeOf(p)||'').replace(/;/g,'・');  // 3.9：名前の「;」を「・」に。3.12：名無しのコンビニは店の名前
+const nameShort=p=>{let n=nameOf(p).replace(/^公衆/,'');if(!n&&(p[6]||0)>0)n=typeShort(p);return n.length>7?n.slice(0,7)+'…':n;};  // 名前が無ければ種類
+
+function nearCands(k){
+  if(k==null)k=kind;
+  if(!pos)return [];
+  const now=new Date(), list=[];
+  for(const p of places){
+    if(p[2]!==k)continue;
+    if(Math.abs(p[0]-pos.lat)>0.35||Math.abs(p[1]-pos.lon)>0.35)continue;
+    if(openNow(p[5],now)===false||closedRec(p))continue;
+    const d=distKm(pos.lat,pos.lon,p[0],p[1]); if(d>30)continue;
+    const r=rel(bearing(pos.lat,pos.lon,p[0],p[1]),heading);
+    list.push({p,d,r,ahead:Math.abs(r)<=100});
+  }
+  // 3.9：道の駅の100m以内にある名前の無い物は、道の駅のすぐ後ろに並べる（道の駅を先に目標にする）
+  for(const c of list)c.s=c.d;
+  const mk=list.filter(c=>/道の駅/.test(c.p[3]||''));
+  if(mk.length)for(const c of list){if(c.p[3])continue;for(const m of mk){if(distKm(c.p[0],c.p[1],m.p[0],m.p[1])<=0.1&&m.d>c.d){c.s=m.d+0.001;break;}}}
+  list.sort((a,b)=>(b.ahead-a.ahead)||(a.s-b.s));
+  return list;
+}
+// 3.18：行き先がある時は、道の先にある所だけ。無ければ、まわりの所を「道から外れます」と付けて出す
+function candidates(k){
+  if(k==null)k=kind;
+  if(!R||R.isOff)return nearCands(k);
+  const l=routeCands(k);
+  if(l.length)return l;
+  return nearCands(k).map(c=>(c.out=true,c));
+}
+function pick(){
+  const list=candidates(); if(!list.length)return list;
+  if(locked){const i=list.findIndex(x=>pid(x.p)===locked); if(i>0){const c=list.splice(i,1)[0];list.unshift(c);} if(i<0){locked=null;}}
+  else{const cur=list.find(x=>pid(x.p)===target); const c=list[0];
+    if(cur&&cur!==c&&cur.ahead&&cur.d<=c.d+0.15){list.splice(list.indexOf(cur),1);list.unshift(cur);}}
+  return list;
+}
+const arrowKey=r=>Math.abs(r)<=20?'up':Math.abs(r)>100?'back':r<0?'left':'right';
+const ARROW={
+ up:'<path d="M50 94 L50 30" class="o"/><polygon points="50,4 78,40 22,40" class="o"/><path d="M50 94 L50 30" class="i"/><polygon points="50,4 78,40 22,40" class="f"/>',
+ right:'<path d="M32 94 L32 48 Q32 26 54 26 L66 26" class="o"/><polygon points="60,6 96,26 60,46" class="o"/><path d="M32 94 L32 48 Q32 26 54 26 L66 26" class="i"/><polygon points="60,6 96,26 60,46" class="f"/>',
+ left:'<path d="M68 94 L68 48 Q68 26 46 26 L34 26" class="o"/><polygon points="40,6 4,26 40,46" class="o"/><path d="M68 94 L68 48 Q68 26 46 26 L34 26" class="i"/><polygon points="40,6 4,26 40,46" class="f"/>',
+ back:'<path d="M50 6 L50 70" class="o"/><polygon points="50,96 78,60 22,60" class="o"/><path d="M50 6 L50 70" class="i"/><polygon points="50,96 78,60 22,60" class="f"/>'};
+const ASTYLE='<style>.o{stroke:#fff;stroke-width:32;stroke-linecap:round;stroke-linejoin:round;fill:#fff}.i{stroke:#2f3e5c;stroke-width:20;stroke-linecap:round;stroke-linejoin:round;fill:none}.f{fill:#2f3e5c}</style>';
+const sideWord=r=>Math.abs(r)<=20?'まっすぐ':Math.abs(r)>100?'うしろ':r<0?'ひだり':'みぎ';
+const distText=d=>d<1?Math.max(10,Math.round(d*100)*10)+'<small> m</small>':d.toFixed(1)+'<small> km</small>';  // 3.9：0 m を 10 m に
+const distSay=d=>d<1?Math.max(10,Math.round(d*100)*10)+'メートル':(d<10?d.toFixed(1).replace('.0',''):Math.round(d))+'キロ';
+const miniArrow=r=>({up:'⬆',right:'➡',left:'⬅',back:'⬇'})[arrowKey(r)];
+
+// 3.20：目標が大型OK でない時は、いちばん近い大型OK の所も知らせる
+// 道が無い時は10km まで。後ろの所は2倍遠いとみなして、近い方を選ぶ。高速の中（サービスエリア）の所は、道が無い時は出さない
+function altOf(list){const c=list[0];if(!c||truckOK(c.p))return null;const lim=c.rt?50:10;let b=null,bs=1e9;
+  for(let i=1;i<list.length;i++){const x=list[i];if(x.d>lim||!truckOK(x.p)||(!x.rt&&x.p[2]===0&&x.p[6]===4))continue;const sc=x.d*(x.ahead?1:2);if(sc<bs){bs=sc;b=x;}}return b;}
+const altSay=a=>a?'大型オーケーは、'+(a.rt?'この道の先、':Math.abs(a.r)>100?'うしろ、':'')+distSay(a.d)+'。':'';
+let altTold='';
+// sh：同じ所の2回目からは短く言う。alt：近くの大型OK
+function sentence(c,sh,alt){
+  let tail=truckSay(c.p,sh)+(sh?'':altSay(alt))+hoursSay(c.p,sh);
+  if(!sh&&tail.length+nearSay(c.p).length<=40)tail+=nearSay(c.p);
+  if(c.rt)return 'この道の先、'+distSay(c.d)+'、'+(c.sa?saSay(c.p[3])+(c.p[6]===4?'の、トイレ。':'。')+'入口は':(c.side<0?'ひだり':'みぎ')+'がわに、'+typeSay(c.p))+(c.sa?'標識を見てください。':'。')+tail;
+  const s=sideWord(c.r);
+  if(c.out)return '道ぞいには、見つかりません。道から外れて、'+distSay(c.d)+'、'+s+(s==='まっすぐ'?'に、':'がわに、')+typeSay(c.p)+'。'+truckSay(c.p,sh)+(sh?'':altSay(alt));
+  return (c.ahead?'この先、':'ちかく、')+distSay(c.d)+'、'+s+(s==='まっすぐ'?'に、':'がわに、')+typeSay(c.p)+'。'+tail;}
+let saidN=0, pend=false, toldAt=0, toldMs=8000;
+// 3.23：声の順番を1か所で決める。強さ p は 3＝高さ・幅の注意、2＝位置が届かない知らせ、1＝ふつうの声。
+// ・注意は、言い終わるまで何にも切らせない。注意が続く時は、順番に全部言う。
+// ・3.24：文（t）は関数でもよい。言う直前に作り直すので、待つ間に進んでも古い距離を言わない。空の文は言わない。
+// ・待たせた声は、言う直前に「まだ正しいか」（ok）を見て、古ければ捨てる。
+// ・注意に切られた答え（re）は、注意の後に言い直す。
+// ・3.24：声が始まらなかった注意は VF に取っておき、声が戻った時（声のボタン・次に声が出た時）に言う。
+let VC=null,VW=[],VQ2=null,VQ1=null,vGap=false,vHold=0,vOver=false,vDead=false,VF=[];
+const warnBusy=()=>!!(VC&&VC.p===3)||VW.length>0||Date.now()<warnUntil;
+const vText=x=>{try{return (typeof x.t==='function'?x.t():x.t)||'';}catch(e){return '';}};
+function say(t,now,o){
+  if(!voiceOn||!('speechSynthesis' in window))return;
+  const it={t,now,p:(o&&o.p)||1,ok:o&&o.ok,re:!!(o&&o.re)};
+  if(it.p===3)VW.push(it);else if(it.p===2)VQ2=it;else VQ1=it;
+  vPump();}
+function vPump(){
+  if(!voiceOn||Date.now()<vHold)return;
+  for(;;){const nx=VW[0]||VQ2||VQ1;if(!nx)return;
+    if(VC&&(VC.p===3||VC.p>nx.p))return;  // 上の声が終わるまで待つ
+    if(nx===VW[0])VW.shift();else if(nx===VQ2)VQ2=null;else VQ1=null;
+    if(nx.ok&&!nx.ok())continue;  // 古くなった声は言わない
+    nx.tx=vText(nx);if(!nx.tx)continue;  // 言う直前に文を作る。空なら言わない
+    if(VC&&nx.p===3&&VC.re&&!VQ1)VQ1=VC;  // 注意に切られた答えは、後で言い直す
+    vStart(nx);return;}}
+function vStart(it){
+  VC=it;it.at=Date.now();it.on=it.sp=0;lastSpeak=Date.now();
+  const first=Date.now()-beginAt<=5000&&saidN++===0;  // 3.11：押してから5秒の間は「はじめます」を消さずに、後ろに続けて言う
+  const keep=vOver;vOver=false;  // 3.24：60秒たっても終わらない注意は切らず、その後ろに続けて言う
+  try{const y=speechSynthesis,b=y.speaking||y.pending;clearTimeout(vD);vGap=false;clearTimeout(vT);
+    if(b&&!first&&!keep&&it.now){y.cancel();speak(it.tx,false,false,it);}  // すぐ別の画面へ移る時は待たない
+    else if(b&&!first&&!keep){y.cancel();vGap=true;vD=setTimeout(()=>{vGap=false;speak(it.tx,false,false,it);},150);}  // 3.19：消してすぐ言うと、iPhone では出ない事がある
+    else speak(it.tx,false,(first||keep)&&b,it);}catch(e){}}
+function vDone(it){if(VC!==it)return;VC=null;if(it.p===3)warnUntil=Math.min(warnUntil,Date.now()+1000);setTimeout(vPump,250);}
+// 3.19：声が始まったかを見る。始まらない時は1回やり直し、それでもだめなら押すボタンを出す
+let vU=null,vT=null,vD=null,vOK=false,vWait=0;
+function speak(t,again,wait,it){try{
+  const y=speechSynthesis,u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';const v=y.getVoices().find(v=>/^ja/i.test(v.lang));if(v)u.voice=v;
+  let on=false;vU=u;u.onstart=u.onboundary=()=>{on=vOK=true;vWait=0;$('vo').style.display='none';if(it)it.on=1;vDead=false;if(VF.length){VW=VF.concat(VW);VF=[];}};u.onend=()=>{on=true;vWait=0;if(vU===u&&it)vDone(it);};
+  // 声が1つも始まらないまま18秒たったら、次の案内が来て見張りが最初に戻っても、ボタンを出す
+  if(!vWait)vWait=Date.now();else if(Date.now()-vWait>12000)$('vo').style.display='block';
+  clearTimeout(vT);if(y.paused)y.resume();y.speak(u);
+  // 遅いだけの声を消さないよう、10秒待つ。やり直しは1回だけ。2回目は消さずに、押すボタンだけ出す
+  const chk=()=>{if(on||vU!==u||document.hidden)return;
+    if(!vOK&&y.speaking&&!late){late=true;vT=setTimeout(chk,10000);return;}  // 始まりの合図を出さない機種では、声を切らずに待つ
+    if(again||late)$('vo').style.display='block';else{vU=null;y.cancel();vGap=true;vD=setTimeout(()=>{vGap=false;speak(t,true,false,it);},150);}};
+  let late=false;vT=setTimeout(chk,wait?16000:10000);
+}catch(e){}}
+// 地図
+function initMap(){
+  map=L.map('map',{zoomControl:false,attributionControl:false,dragging:false,touchZoom:false,scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,inertia:false,zoomAnimation:false,fadeAnimation:false,markerZoomAnimation:false});
+  L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',{maxZoom:18,minZoom:5}).addTo(map);
+  map.setView([35.68,139.76],15);
+  pinLayer=L.layerGroup().addTo(map);limLayer=L.layerGroup().addTo(map);
+  carM=L.marker([35.68,139.76],{icon:L.divIcon({className:'',iconSize:[80,80],iconAnchor:[40,40],html:'<div class="car"><svg viewBox="-40 -40 80 80" width="80" height="80"><circle r="38" fill="#ff8a5c" opacity=".22"/><circle r="26" fill="#fff"/><path d="M0 -22 L17 17 L0 8 L-17 17 Z" fill="#ff8a5c" stroke="#2f3e5c" stroke-width="3" stroke-linejoin="round"/></svg></div>'}),interactive:false,zIndexOffset:1000});  // 3.11：最初の位置が取れるまで地図に置かない
+}
+function pinHtml(p,t){return '<div class="pin'+(t?' t':'')+'"><svg viewBox="0 0 44 52"><path d="M22 51 C4 30 2 18 8 9 C14 0 30 0 36 9 C42 18 40 30 22 51 Z" fill="'+(p[4]?'#1f5c42':'#2f3e5c')+'"/><circle cx="22" cy="17" r="13" fill="#fff"/><text x="22" y="24" text-anchor="middle" font-size="18">'+ICON[p[2]]+'</text></svg></div>';}
+function edgeChip(c){
+  const e=$('edge'); if(!c){e.style.display='none';return;}
+  const pt=map.latLngToContainerPoint([c.p[0],c.p[1]]), cp=map.latLngToContainerPoint([pos.lat,pos.lon]);
+  // 地図は回っているので、車からの画面上の向きは相対方位 r で出す
+  const W=window.innerWidth, H=window.innerHeight, ahead=Math.max(60,H/2-250);
+  const cx=W/2, cy=H/2+ahead, dx=Math.sin(rad(c.r)), dy=-Math.cos(rad(c.r));
+  const dpx=Math.hypot(pt.x-cp.x,pt.y-cp.y);
+  // 3.9：ふちの札の上限を、大きい数字と札の下にする（重ならないように）
+  const bb=$('badges').getBoundingClientRect(), nb=$('next').getBoundingClientRect();
+  const left=90,right=W-90,top=Math.max(120,bb.bottom+34); let bottom=Math.min(H-330,nb.top-34); if(bottom<top+40)bottom=top+40;if(bottom>nb.top-20){e.style.display='none';return;}  // 3.10：札が多い小さい画面でも上下が逆転しない
+  let t=1e9; if(dx>0)t=Math.min(t,(right-cx)/dx); if(dx<0)t=Math.min(t,(left-cx)/dx); if(dy<0)t=Math.min(t,(top-cy)/dy); if(dy>0)t=Math.min(t,(bottom-cy)/dy);
+  if(dpx<t-40){e.style.display='none';return;}  // 画面の中に見えている
+  let x=cx+dx*t, y=cy+dy*t;
+  x=Math.min(right,Math.max(left,x)); y=Math.min(bottom,Math.max(top,y));  // 3.10：必ず画面の中に置く
+  e.style.display='block'; e.style.left=x+'px'; e.style.top=y+'px';
+  e.innerHTML=ICON[c.p[2]]+' '+distShort(c.d)+' '+miniArrow(c.r);
+  e.onclick=()=>openCard(c);
+}
+// 3.17：Safari の画面の大きさが変わると、地図が古い大きさのまま残り、自分の印が横へずれる。違っていたら測り直す
+function fixSize(){const el=$('map'),z=map.getSize();if(el.clientWidth&&(z.x!==el.clientWidth||z.y!==el.clientHeight)){map.invalidateSize({animate:false,pan:false});return true;}return false;}
+// 3.20：1.2km 以内の制限を、地図に赤い札で出す（1つの道に1つ、近い順に8つまで）
+function drawLims(h){
+  if(!LIM.length){limLayer.clearLayers();limKey='';return;}
+  const cx=Math.floor(pos.lat*100),cy=Math.floor(pos.lon*100),m=new Map();
+  for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)for(const q of LG.get((cx+i)+','+(cy+j))||[]){const d=distKm(pos.lat,pos.lon,q[0],q[1]);if(d>1.2)continue;const o=m.get(q[3]);if(!o||d<o.d)m.set(q[3],{d,q});}
+  const a=[...m.values()].sort((x,y)=>x.d-y.d).slice(0,8),key=a.map(x=>x.q[3]+':'+x.q[0]).join()+'|'+Math.round(h/3);
+  if(key===limKey)return;limKey=key;limLayer.clearLayers();
+  for(const x of a){const e=LIM[x.q[3]];L.marker([x.q[0],x.q[1]],{interactive:false,zIndexOffset:300,icon:L.divIcon({className:'',iconSize:[0,0],html:'<div style="transform:rotate('+h+'deg)"><div class="lim">⛔'+limTxt({k:e[0],v:e[1]})+'</div></div>'})}).addTo(limLayer);}}
+function updateMap(list){
+  fixSize();
+  const h=heading;
+  // 車を画面の下の真ん中に置く：中心を進む向きに前へずらす
+  const ahead=Math.max(60, window.innerHeight/2-250);
+  const cp=map.project([pos.lat,pos.lon],map.getZoom());
+  const c=L.point(cp.x+Math.sin(rad(h))*ahead, cp.y-Math.cos(rad(h))*ahead);
+  map.setView(map.unproject(c,map.getZoom()),map.getZoom(),{animate:false});
+  $('rot').style.transform='rotate('+(-h)+'deg)';
+  carM.setLatLng([pos.lat,pos.lon]);
+  drawLine();
+  // 印：近い20件だけ。回転を打ち消して立てる
+  pinLayer.clearLayers();
+  const other=candidates(kind===0?1:0).slice(0,5);
+  const all=list.slice(0,8).map((c,i)=>({c,t:i===0,l:i<5})).concat(other.map(c=>({c,t:false,l:true})));
+  all.forEach(({c,t,l})=>{const nm=nameShort(c.p), lbl=l?'<div class="lbl'+(c.p[2]===kind?'':' o')+'">'+distShort(c.d)+(nm?'<br>'+nm:'')+'</div>':'';
+    const m=L.marker([c.p[0],c.p[1]],{icon:L.divIcon({className:'',iconSize:[44,52],iconAnchor:[22,51],html:'<div style="transform:rotate('+h+'deg);transform-origin:22px 51px">'+pinHtml(c.p,t)+lbl+'</div>'}),zIndexOffset:c.p[2]===kind?500:0});  // 3.7：選んだ種類の印を手前に（重なっても押せる）
+    m.on('click',()=>openCard(c)); m.addTo(pinLayer);});
+  drawLims(h);
+  edgeChip(other[0]);
+  document.querySelectorAll('.car').forEach(e=>e.style.transform='rotate('+h+'deg)');
+}
+
+// 3.20：札が3段を超えたら、後ろ（近くの店→時間）から外す。自分の印を隠さないため
+function fitBadges(){const b=$('badges'),f=b.firstElementChild;if(!f)return;const max=f.offsetHeight*3+8*2+6;let n=0;while(b.offsetHeight>max&&b.children.length>1&&n++<8)b.lastElementChild.remove();}
+function render(){if(R){try{render0();return;}catch(e){dropRoute(e);}}
+  try{render0();}catch(e){LASTERR=String(e&&e.message||e).slice(0,80);STEP='表示の失敗';$('top').textContent='⚠ 表示で 止まりました　▶ 直し方';$('top').classList.add('err');$('top').onclick=()=>showHelp(9);showHelp(9);}}
+function render0(){
+  if(!pos)return;
+  showBar();
+  if(!places.length){$('arrow').innerHTML='';$('dist').textContent='…';$('badges').innerHTML='<span class="tag wh">データを 読み込み中</span>';$('next').textContent='';updateMap([]);return;}  // 3.11：データが届く前は「ありません」と言わない
+  const list=pick(), c=list[0];
+  if(!c){const lw=limNow();curAlt=null;updateMap(list);$('arrow').innerHTML='';$('dist').textContent='なし';$('badges').innerHTML=(lw?'<span class="tag ng">⛔ '+(lw.free?'ちかく ':'')+distShort(lw.d)+'先 '+limTxt(lw)+'</span>':'')+'<span class="tag wh none">ちかくに '+KIND[kind]+'の データが ありません</span>';$('next').textContent='';
+    if(warnBusy()||heaOn())return;
+    if(target!=='none'||(R&&Date.now()-lastSpeak>600000)){target='none';say('ちかくに、'+KIND[kind]+'のデータが、ありません。');}return;}
+  const k=arrowKey(c.rt?c.g:c.r);
+  $('arrow').innerHTML=ASTYLE+ARROW[k];
+  $('dist').innerHTML=distText(c.d);
+  const lw=limNow(), alt=altOf(list);curAlt=alt;
+  $('badges').innerHTML=(limN>=4&&!LIM.length?'<span class="tag un">⚠ 制限の データ なし</span>':'')+(lw?'<span class="tag ng">⛔ '+(lw.free?'ちかく ':'')+distShort(lw.d)+'先 '+limTxt(lw)+'</span>':'')+(c.rt?'<span class="tag rd">🛣 '+(c.sa?'入口まで':'道の先・'+(c.side<0?'左':'右')+'がわ')+'</span>'+(c.sa?'<span class="tag wh">'+esc(c.p[3])+'</span>':''):c.out?'<span class="tag un">⚠ 道から 外れます</span>':'')+truckTag(c.p)+hoursTag(c.p)+nearTag(c.p);
+  fitBadges();updateMap(list);  // 3.10：札を出してから地図（ふちの札の位置が札の段数に合うように）
+  const n=list[1];
+  $('next').innerHTML=(n?'<span>つぎ　'+(n.rt?'🛣':miniArrow(n.r))+'　'+distText(n.d)+'</span>':'')+(alt?'<span class="alt">🚚 大型OK　'+(alt.rt?'🛣':miniArrow(alt.r))+'　'+distText(alt.d)+'</span>':'');
+  const id=pid(c.p);
+  // 3.19：前の声のすぐ後に目標が変わった時は、言わずに済ませず、少し待って必ず言う
+  if(target!==id){target=id;spoken={};pend=true;}
+  const ago=Date.now()-lastSpeak,tell=()=>{if($('ui').classList.contains('stale')){if(ago>5000||!lastSpeak)say('位置が、とどいていません。');return;}pend=false;toldAt=Date.now();const aid=alt?pid(alt.p):'',tx=sentence(c,spoken.n,aid&&aid!==altTold?alt:null);if(!spoken.n&&aid)altTold=aid;toldMs=Math.max(8000,tx.length*160+1500);say(tx);spoken.n=1;if(c.d<=5)spoken.f=1;if(c.d<=2)spoken.a=1;if(c.d<=0.5)spoken.b=1;};
+  if(warnBusy()||heaOn())return;  // 3.20：高さ・幅の制限の知らせを、ふつうの案内で切らない。3.23：話している間は案内を待つ（注意は待たない）
+  if(pend){if(!lastSpeak||ago>15000||(ago>8000&&!speechSynthesis.speaking&&!speechSynthesis.pending))tell();}
+  else if(Date.now()-toldAt<toldMs){if(c.d<=2)spoken.a=1;if(c.d<=0.5)spoken.b=1;}  // 今言ったばかりの同じ所を、切って言い直さない
+  else if((c.d<=0.5&&!spoken.b)||(c.d<=2&&!spoken.a))tell();
+  else if(R&&((c.rt&&c.d<=5&&!spoken.f&&ago>15000)||ago>600000))tell();  // 道がある時は、5km 手前と、10分だまった時にも言う
+}
+function openCard(c){
+  hideHelp();  // 3.9：案内の箱がカードに重ならないように
+  $('c-ico').textContent=ICON[c.p[2]];$('c-ty').textContent=typeWord(c.p);const nmv=nameOf(c.p)||'';$('c-nm').textContent=nmv;$('c-nm').style.display=nmv?'':'none';$('c-d').innerHTML=distText(c.d);
+  const nb=nearOf(c.p); $('c-nb').innerHTML=nb.length?'近く：'+nb.map(x=>NBK[x[0]]!=null&&nbPlace(c.p,x[0])?'<button class="go" data-n="'+x[0]+'">'+(NBI[x[0]]||'')+' '+x[1]+' ▶</button>':'<span style="white-space:nowrap;display:inline-block;margin:0 4px">'+(NBI[x[0]]||'')+' '+x[1]+'</span>').join(''):'';
+  document.querySelectorAll('#c-nb .go').forEach(b=>b.onclick=()=>{const q=nbPlace(c.p,b.dataset.n);if(!q||!pos)return;const r=rel(bearing(pos.lat,pos.lon,q[0],q[1]),heading);openCard({p:q,d:distKm(pos.lat,pos.lon,q[0],q[1]),r,ahead:Math.abs(r)<=100});}); $('c-nb').style.display=nb.length?'block':'none';
+  const tg=truckTag(c.p)+hoursTag(c.p,1); $('c-tags').innerHTML=tg; $('c-tags').style.display=tg?'flex':'none';
+  $('c-rm').textContent='';recBtns(c);
+  $('dim').style.display=$('card').style.display='block'; $('card').scrollTop=0; $('gobtn').onclick=()=>{if(c.p[2]!==kind)setKind(c.p[2]);locked=pid(c.p);target=null;closeCard();render();openNavi(c.p);};
+  // 3.25：この地図の中で、道を出す。行き先がある時は「寄る所」、無い時は「行き先」
+  const vb=$('viabtn');vb.style.display=demo?'none':'';vb.textContent=R?'➕ ここに 寄る':'🏁 ここを 行き先に する';
+  vb.onclick=()=>{if(!pos)return;const d={n:nameOf(c.p)||typeWord(c.p),lat:c.p[0],lon:c.p[1]};closeCard();openDst();choose(d);};
+  say(()=>$('ui').classList.contains('stale')?'位置が、とどいていません。':sentence(fresh(c)),false,{ok:()=>$('card').style.display==='block'});
+}
+// 3.24：今の場所から、距離と向きを測り直す（道の先の所は、道の上の距離なので、そのまま）
+function fresh(c){if(c.rt||!pos)return c;const r=rel(bearing(pos.lat,pos.lon,c.p[0],c.p[1]),heading);return Object.assign({},c,{d:distKm(pos.lat,pos.lon,c.p[0],c.p[1]),r,ahead:Math.abs(r)<=100});}
+function closeCard(){$('dim').style.display=$('card').style.display='none';}
+// 3.20：カードの記録ボタン。もういちど押すと消える
+function recBtns(c){const id=pid(c.p);
+  document.querySelectorAll('#c-rec button').forEach(b=>{const k=b.dataset.r,on=()=>k==='c'?closedRec(c.p):recOf(c.p).t===+k;b.classList.toggle('on',on());
+    b.onclick=()=>{const o=REC[id]||{},was=on();if(k==='c'){if(was)delete o.c;else o.c=Date.now();}else{if(was)delete o.t;else o.t=+k;}
+      if(o.t==null&&o.c==null)delete REC[id];else REC[id]=o;saveRec();
+      if(k==='c'&&!was){if(locked===id)locked=null;target=null;recBtns(c);$('c-rm').textContent='12時間 案内しません。まちがいなら、もういちど 押すと 消えます';lastSpeak=0;say('閉まっていたと、記録しました。12時間、案内しません。');lastSpeak=Date.now();pend=true;render();return;}
+      $('c-rm').textContent=was?'記録を 消しました':'この 電話の 中だけに 記録しました';recBtns(c);
+      $('c-tags').innerHTML=truckTag(c.p)+hoursTag(c.p,1);
+      say(was?'記録を、消しました。':'記録しました。');if(pos)render();};});}
+// Google マップを開いて道案内（アプリが入っていればアプリ、無ければブラウザの Google マップ）
+function naviUrl(p){return 'https://www.google.com/maps/dir/?api=1&destination='+p[0]+','+p[1]+'&travelmode=driving';}
+function openNavi(p){const u=naviUrl(p);say('グーグルマップで、案内します。'+nearSay(p),true);const w=window.open(u,'_blank');if(!w)location.href=u;}
+
+function onFix(lat,lon,hd,speed){
+  if(hd!=null&&!isNaN(hd)&&hd>=0&&(speed==null||speed>1.5))heading=hd;
+  else if(lastFix){const m=distKm(lastFix.lat,lastFix.lon,lat,lon)*1000;if(m>=30){heading=bearing(lastFix.lat,lastFix.lon,lat,lon);lastFix={lat,lon};}}
+  if(!lastFix)lastFix={lat,lon};
+  fixAt=Date.now();isStale=false;$('ui').classList.remove('stale');moving(lat,lon,speed);
+  const first=!pos; pos={lat,lon};STEP='位置あり';failKind=null;clearTimeout(errT);errT=null;clearTimeout(wd);clearTimeout(wd2);
+  if(first){lastSpeak=0;carM.addTo(map);$('wait').style.display='none';$('ui').classList.remove('nopos');}  // 3.11：本当の場所が取れてから地図・印・数字を出す
+  $('top').textContent=demo?'🎬 デモ（走るまね）　⬆':'⬆ 進む向き';$('top').classList.toggle('demo',demo);$('top').onclick=null;$('top').classList.remove('err');hideHelp();if(speed!=null&&!isNaN(speed))lastSpd=speed;try{track();}catch(e){dropRoute(e);}render();
+}
+// 3.9：位置が取れない時は、上の札に加えて直し方の案内を出す
+const UA=navigator.userAgent, IOS=/iPhone|iPad|iPod/.test(UA), INAPP=IOS&&!/Safari\//.test(UA)&&!navigator.standalone, ANDROID=/Android/.test(UA);
+let failKind=null, watchId=null, wd=null, wd2=null;
+const DIAG=()=>'<p class="sub" style="font-size:12px;opacity:.7">試作3.27／'+STEP+(LASTERR?'／'+LASTERR:'')+'</p>';
+let STEP='開始前', LASTERR='';
+// 3.17：アプリの中の画面では、位置もエラーも来ない事がある。Safari へ移る道を出す
+const SAFBTN=()=>'<button class="saf" onclick="toSafari(this)">🧭 Safari で 開く</button><p class="sub safmsg"></p>';
+function copyUrl(){const t=document.createElement('textarea');t.value=location.href;t.readOnly=true;t.style.cssText='position:fixed;top:0;left:0;opacity:.01;font-size:16px;-webkit-user-select:text;user-select:text';document.body.appendChild(t);t.select();t.setSelectionRange(0,t.value.length);let r=false;try{r=document.execCommand('copy');}catch(e){}t.remove();return r;}
+// 先にリンクをコピーし、Safari を呼ぶ。アプリが通さず開かない時は、貼り方を出す（押しても無反応にしない）
+function toSafari(b){if(b.dataset.w)return;b.dataset.w='1';const m=b.nextElementSibling;let c=false;m.textContent='';
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(location.href).then(()=>{c=true;},()=>{c=copyUrl();});else c=copyUrl();
+  setTimeout(()=>{delete b.dataset.w;if(document.hidden||!b.isConnected)return;m.innerHTML=c?'リンクを <b>コピーしました</b>。Safari が 開かない時は：<br>① ホームで Safari を 開く<br>② 上か下の 細長い らんを 長押し<br>③「ペーストして開く」を 押す':'コピーできませんでした。前の 画面に もどり、リンクを 長押しして Safari で 開いてください。';say(c?'リンクを、コピーしました。サファリに、貼ってください。':'前の画面に戻り、リンクを長押しして、サファリで、開いてください。');},2500);
+  location.href='x-safari-'+location.href;}
+function helpBody(code){
+  if(INAPP&&!pos&&code!==9)return (code===1?'<p class="sub">このアプリでは、位置の 許可が ありません。</p>':'<p class="sub">「許可しますか」の 窓が 出ていたら、<b>「許可」</b>を 押してください。<br>窓が 出ない時は、Safari で 開いてください。</p>')+SAFBTN();
+  if(code===1){
+    if(IOS)return '<p class="sub">iPhone の 設定で 許可に 戻すと 動きます。</p><ol>'+
+      '<li>灰色の歯車 <b>「設定」</b>を 開く</li><li><b>「プライバシーとセキュリティ」</b></li><li><b>「位置情報サービス」</b>（いちばん上は オン）</li><li><b>「Safariのウェブサイト」</b> → <b>「このアプリの使用中」</b></li>'+
+      '<li>Safari に もどり <b>「読み直す」</b></li></ol>';
+    if(ANDROID)return '<p class="sub">この地図に 位置の 許可が ありません。</p><ol><li>ブラウザの 住所の左の <b>マーク（🔒や ⓘ）</b>を 押す</li><li><b>「権限」→「位置情報」</b>を <b>「許可」</b>に</li><li><b>「読み直す」</b>を 押す</li></ol>';
+    return '<p class="sub">ブラウザの 設定で、この サイトの 位置情報を 「許可」に してから、「読み直す」を 押してください。</p>';
+  }
+  if(code===9)return '<p class="sub">「読み直す」を 押してください。直らない時は、電波の ある所で もういちど 開いてください。</p>';
+  return '<p class="sub">位置が まだ とれていません。</p><ol>'+(pos?'':'<li>「許可しますか」の 窓が 出ていたら <b>「許可」</b></li>')+'<li>屋外か 窓の近くで 少し 待つ</li><li>機内モードが オフか 見る</li><li><b>「もういちど」</b>を 押す</li></ol>';
+}
+function showHelp(code){$('h-title').textContent=INAPP&&!pos&&code!==9?(code===1?'📍 Safari で 開いてください':'📍 位置が まだ 来ません'):code===1?'📍 位置の許可が ありません':(code===9?'⚠ プログラムが 止まりました':'📍 位置が わかりません');$('h-body').innerHTML=helpBody(code)+DIAG();
+  // 許可が無い時は「読み直す」を主ボタンに（許可が戻った後は読み直しが要るため）
+  $('h-retry').className=code===1?'w':'';$('h-reload').className=code===1?'':'w';
+  closeCard();$('help').style.display='block';}
+function hideHelp(){$('help').style.display='none';}
+// 3.16：GPS は 3.12 のまま。足したのはこれだけ：一瞬のエラーですぐ止まらず、待ち続ける（見張りはそのまま続く。やり直さない）
+let errT=null;
+function onGeoErr(e){
+  if(e&&e.code===1){fail(e);return;}  // 許可が無い時は、すぐ理由を出す
+  LASTERR='位置'+((e&&e.code)||'?');
+  if(!pos){if(!failKind)$('w-sub').textContent='まだ さがしています。屋外だと 早く とれます。';return;}  // 最初の位置は、60秒の見張りが理由を出す
+  if(!errT&&!failKind)errT=setTimeout(()=>{errT=null;fail(e);},15000);  // 15秒たっても位置が来ない時だけ「わかりません」
+}
+function fail(e){clearTimeout(errT);errT=null;const code=e&&e.code===1?1:2; failKind=code; STEP='位置の失敗'+(e&&e.code?e.code:''); clearTimeout(wd);clearTimeout(wd2);
+  $('top').textContent=(code===1?'📍 位置の許可が ありません':'📍 位置が わかりません')+'　▶ 直し方';$('top').classList.add('err');
+  $('top').onclick=()=>showHelp(code);
+  if(!pos){  // 3.11：理由と次にする事を、画面と声で短く
+    $('w-big').innerHTML=INAPP&&code!==1?'📍 位置が<br>まだ 来ません':code===1?'📍 位置の許可が<br>ありません':'📍 位置が<br>わかりません';$('w-big').classList.add('err');$('wait').classList.add('err');
+    $('w-sub').textContent=INAPP?(code===1?'Safari で 開いてください':'窓が 出たら「許可」。出ない時は Safari で 開く'):code===1?'設定で 許可に してから「読み直す」':'屋外で 少し 待って「もういちど」';
+    say(INAPP?(code===1?'位置の許可が、ありません。サファリで、開いてください。':'位置が、まだ来ません。許可の窓が出ていたら、許可を、押してください。出ない時は、サファリで、開いてください。'):code===1?'位置の許可が、ありません。設定で、許可にしてから、読み直してください。':'位置が、わかりません。屋外で、少し待って、もういちどを、押してください。');
+    showHelp(code);}}
+function showWait(){$('w-big').innerHTML='今いる場所を<br>探しています';$('w-big').classList.remove('err');$('wait').classList.remove('err');$('w-sub').innerHTML='そのまま お待ちください。<br>「許可しますか」の 窓が 出たら「許可」を 押してください。';$('wait').style.display='flex';}
+function startWatch(){clearTimeout(errT);errT=null;STEP='位置を待つ';failKind=null;
+  if(!pos)showWait();
+  if(!navigator.geolocation){fail({code:2});return;}
+  if(watchId!=null)navigator.geolocation.clearWatch(watchId);
+  watchId=navigator.geolocation.watchPosition(p=>onFix(p.coords.latitude,p.coords.longitude,p.coords.heading,p.coords.speed),onGeoErr,{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
+  // 3.17：8秒で次にする事、20秒で理由（アプリの中は4秒）。理由を出した後も位置は待ち続け、来たら地図に変わる
+  clearTimeout(wd);clearTimeout(wd2);
+  if(INAPP){wd=setTimeout(()=>{if(!pos&&!failKind)fail({code:3});},4000);return;}
+  wd2=setTimeout(()=>{if(!pos&&!failKind){$('w-sub').innerHTML='まだ さがしています。<br>「許可しますか」の 窓が 出ていたら「許可」を 押してください。';say('まだ、さがしています。許可の窓が出ていたら、許可を、押してください。');}},8000);
+  wd=setTimeout(()=>{if(!pos&&!failKind)fail({code:3});},20000);
+}
+function begin(isDemo){STEP='はじめる';beginAt=Date.now();saidN=0;
+  demo=isDemo;voiceOn=true;$('start').style.display='none';
+  // 3.11：押した操作の中で、声と位置の取得をその場で呼ぶ（3.9 は wakeLock の await の後に位置を呼んでいた）
+  try{const u=new SpeechSynthesisUtterance(isDemo?'デモを、はじめます。':'はじめます。場所を、さがしています。');u.lang='ja-JP';speechSynthesis.speak(u);}catch(e){}
+  if(isDemo){showWait();$('w-sub').textContent='これは 走るまね（デモ）です。本当の場所では ありません。';runDemo();}
+  else startWatch();
+  try{if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{});}catch(e){}
+}
+$('h-retry').onclick=()=>{hideHelp();$('top').textContent='📍 位置を さがしています…';$('top').classList.remove('err');$('top').onclick=null;say('もういちど、さがします。');startWatch();};
+$('h-reload').onclick=()=>location.reload();
+$('w-help').onclick=()=>showHelp(failKind||2); $('w-retry').onclick=()=>$('h-retry').onclick(); $('w-reload').onclick=()=>location.reload();
+$('h-close').onclick=hideHelp;
+if(INAPP){$('ia-btns').innerHTML=SAFBTN();$('inapp').style.display='block';}
+function runDemo(){
+  let al=0,cur=null;
+  const route=[[35.6590,139.7005],[35.6720,139.7030],[35.6900,139.7005],[35.6950,139.7250],[35.6900,139.7450]];
+  let seg=0,t=0;
+  window.__demoTimer=setInterval(()=>{
+    if(R||cur){if(R&&cur!==R){cur=R;al=0;}al=Math.min(cur.len,al+0.12);const q=ptAt(cur,al);onFix(q.lat,q.lon,q.b,12);return;}  // 3.18：道がある時は、その道を走るまね
+    if(!route[seg+1])return; t+=0.03; if(t>=1){t=0;seg++;if(!route[seg+1])return;}
+    const A=route[seg],B=route[seg+1];
+    onFix(A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,bearing(A[0],A[1],B[0],B[1]),12);
+  },700);
+}
+window.onerror=(m,src,l)=>{LASTERR=String(m).slice(0,80)+(l?' 行'+l:'');STEP=STEP+'→誤り';$('top').textContent='⚠ プログラムが 止まりました　▶ 直し方';$('top').classList.add('err');$('top').onclick=()=>showHelp(9);if(!pos||$('start').style.display!=='none')showHelp(9);};
+// 3.19：走っている時（または別の画面から戻った時）に位置が20秒来なければ、知らせて古い数字をうすくする。GPS は勝手に取り直さない
+let fixAt=0,backAt=0,isMov=false,anc=null,isStale=false;
+// 走っているか：速さがあれば速さで、無い（null）時は8秒ほどの間に30m 以上動いたかで決める。決まるまでは前のまま
+function moving(lat,lon,speed){
+  const has=speed!=null&&!isNaN(speed);if(has)isMov=speed>3;
+  if(!anc||fixAt-anc.t>=8000){if(anc&&!has)isMov=distKm(anc.lat,anc.lon,lat,lon)*1000>30;anc={lat,lon,t:fixAt};}}
+const STALEIT=()=>({t:'位置が、とどいていません。今の数字は、見ないでください。',p:2,ok:()=>isStale});
+setInterval(()=>{
+  if(!voiceOn||demo||!pos||isStale||document.hidden)return;
+  if(!(isMov||backAt>fixAt)||Date.now()-Math.max(fixAt,backAt)<20000)return;
+  isStale=true;$('ui').classList.add('stale');if($('hea').style.display==='flex'&&$('h-l').children.length){$('h-l').textContent='';hm(HSTALE);}
+  if($('dst').style.display==='flex'&&$('d-list').children.length&&$('rview').style.display!=='flex'){$('d-list').textContent='';msg('位置が とどいていません。位置が 戻ってから、もういちど さがしてください。',true);}  // 3.24：行き先の一覧も、古い距離を残さない
+  VQ2=STALEIT();vPump();if(failKind)return;
+  const t=$('top');t.textContent='📍 位置が 来ません（トンネルなら そのまま）　▶ もういちど';t.classList.remove('demo');t.classList.add('err');
+  t.onclick=()=>{fixAt=Date.now();isStale=false;$('h-retry').onclick();};
+},2000);
+// 終わりの合図が来ない機種のために、声が止まったかを見張る。
+// ・始まった声（合図が来た、または発話中を見た）は、止まったら終わり。60秒たっても止まらない時は、切らずに次を後ろへ並べる。
+// ・1度も始まらない声は、やり直しを待って21秒で「出なかった」とする。注意は VF に取っておく。
+setInterval(()=>{if(!VC||document.hidden)return;const it=VC,e=Date.now()-it.at;
+  try{const y=speechSynthesis,b=y.speaking||y.pending;if(b)it.sp=1;
+    if(it.on||it.sp){if(!b&&!vGap&&e>1500)vDone(it);else if(e>60000){if(it.p===3)vOver=true;vDone(it);}}
+    else if(!vGap&&e>(vDead?3000:21000)){vDead=true;if(it.p===3){VF.push(it);if(VF.length>3)VF.shift();}vDone(it);}
+  }catch(x){vDone(it);}},400);
+$('vo').onclick=()=>{$('vo').style.display='none';vWait=0;clearTimeout(vD);vGap=false;vOver=false;vDead=false;const w=VF.concat(VC&&VC.p===3?[VC]:[],VW).map(vText).join('');VF=[];VC=null;VW=[];VQ2=VQ1=null;try{speechSynthesis.cancel();}catch(e){}const c=pos&&places.length?pick()[0]:null;lastSpeak=Date.now();speak(w+(c&&!$('ui').classList.contains('stale')?sentence(c):'声を、出します。'),true);};
+document.addEventListener('visibilitychange',()=>{if(document.hidden||!voiceOn)return;backAt=Date.now();vWait=0;clearTimeout(vD);vGap=false;clearTimeout(vT);vOver=false;
+  if(VC&&VC.p===3)VW.unshift(VC);VC=null;VQ1=null;try{speechSynthesis.cancel();}catch(e){}
+  if(isStale&&!VQ2)VQ2=STALEIT();
+  if(pos){lastSpeak=Date.now();if(!VW.length&&!VQ2)VQ1={t:'案内を、つづけます。',p:1};}
+  vHold=Date.now()+400;setTimeout(vPump,420);});
+document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&voiceOn){try{if(navigator.wakeLock)await navigator.wakeLock.request('screen');}catch(e){}}});
+$('go').onclick=()=>begin(false); $('demo').onclick=()=>begin(true); $('close').onclick=closeCard; $('dim').onclick=closeCard;
+$('big').onclick=()=>{const c=pick()[0];if(c)openCard(c);};
+function setKind(k){kind=k;document.querySelectorAll('.k').forEach(x=>x.classList.toggle('on',+x.dataset.k===k));}
+document.querySelectorAll('.k').forEach(b=>b.onclick=()=>{setKind(+b.dataset.k);target=null;locked=null;lastSpeak=0;render();});
+// ===== 3.18：道順 =====
+let R=null, VIEW=null, lastSpd=0, useHw=true, sas=[], busy=false, lastFetch=0, lineL=null, CH=null, muni=null, vmap=null, vline=null, searchN=0;
+// 3.20：外のサービスの頼み先は、この1行だけ。替える時はここを直す（RURL 道順＝Valhalla の形、GURL 住所）
+const inJP=o=>typeof o.lat==='number'&&typeof o.lon==='number'&&o.lat>20&&o.lat<46&&o.lon>122&&o.lon<154;
+const PURL='https://photon.komoot.io/api/', dig=s=>s.replace(/[一二三四五六七八九](?=丁目|番|号|条)/g,c=>'一二三四五六七八九'.indexOf(c)+1);
+const RURL='https://valhalla1.openstreetmap.de/route', GURL='https://msearch.gsi.go.jp/address-search/AddressSearch';
+const CAR={height:3.8,width:2.5,length:12,weight:25};  // 車の大きさ（m・t）
+// ===== 3.20：高さ・幅・重さの制限と大型通行止め（limits.json。地図データに入っている分だけ） =====
+let holdUntil=0, LIM=[], LG=new Map(), warnUntil=0, curAlt=null, limN=0; const LW={};
+const limTxt=x=>x.k===0?(x.v?'高さ'+x.v+'m':'高さ制限'):x.k===1?'幅'+x.v+'m':x.k===2?'重さ'+x.v+'t':'大型✕';
+const limSay=x=>x.k===0?(x.v?'高さ制限、'+x.v+'メートル。大型は、通れません。':'高さ制限が、あります。大型は、通れないかもしれません。'):x.k===1?'幅の制限、'+x.v+'メートル。大型は、通れません。':x.k===2?'重さの制限、'+x.v+'トン。':'大型車、通行止め。';
+const par=(a,b)=>Math.abs(((a-b)%180+270)%180-90);  // 2つの向きのずれ（0〜90。逆向きも同じ向きとみなす）
+function loadLim(){fetch('limits.json').then(r=>r.json()).then(d=>{LIM=d;LG=new Map();d.forEach((e,i)=>e[3].forEach(q=>{const k=Math.floor(q[0]*100)+','+Math.floor(q[1]*100);let a=LG.get(k);if(!a)LG.set(k,a=[]);a.push([q[0],q[1],q[2],i]);}));if(R){buildLims(R);}if(pos)render();}).catch(()=>{if(++limN<4)setTimeout(loadLim,6000);});}
+// 道の線が通る制限。線がその道の上を通る時だけ（4m 以内・向きのずれ15度まで）。となりの道・下をくぐる道は拾わない
+function buildLims(r){const o=[];
+  LIM.forEach((e,i)=>{const g=[];for(const q of e[3])for(const m of passes(r,q[0],q[1],0.004)){
+      if(q[2]>=0&&par(segB(r,m.al),q[2])>15)continue;
+      const l=g.find(x=>Math.abs(x.al-m.al)<0.5);if(!l)g.push({al:m.al,k:e[0],v:e[1],i,la:q[0],lo:q[1]});else if(m.al<l.al){l.al=m.al;l.la=q[0];l.lo=q[1];}}
+    for(const x of g)o.push(x);});
+  o.sort((a,b)=>a.al-b.al);r.lims=o;return o;}
+function warn(t){if(Date.now()-toldAt<toldMs)pend=true;  // 言っている途中の案内を切った時は、後で言い直す
+  say(t,false,{p:3});warnUntil=Date.now()+Math.max(7000,(typeof t==='string'?t.length:32)*160+1500);}
+// 今、知らせる制限（無ければ null）。道がある時は道の先、無い時は進む先の近く。声もここで出す
+function limNow(){
+  if(!pos||!LIM.length)return null;
+  if(R&&!R.isOff){const x=(R.lims||[]).find(x=>x.al>R.al-0.02);if(!x)return null;const d=Math.max(0,x.al-R.al);if(d>1)return null;
+    if(Date.now()<holdUntil&&d>0.3)return {d,k:x.k,v:x.v};
+    if(!x.w1&&Date.now()-(LW[x.i]||0)<60000){x.w1=1;if(d<=0.3)x.w3=1;}
+    if(!x.w1||(d<=0.3&&!x.w3)){const pre=!x.w1?'注意。':'';x.w1=1;if(d<=0.3)x.w3=1;LW[x.i]=Date.now();
+      warn(()=>{if(!R||R.isOff||!(R.lims||[]).includes(x))return pre+'この先、ちかくに、'+limSay(x);const d2=x.al-R.al;if(d2<-0.05)return '';  // 通りすぎた物は言わない
+        return pre+(d2<0.01?'すぐ近くに、':'この道の先、'+distSay(d2)+'、')+limSay(x);});}
+    return {d,k:x.k,v:x.v};}
+  if(!(lastSpd>3||isMov))return null;
+  let b=null;const cx=Math.floor(pos.lat*100),cy=Math.floor(pos.lon*100);
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const q of LG.get((cx+i)+','+(cy+j))||[]){const e=LIM[q[3]];if(e[2])continue;
+    const d=distKm(pos.lat,pos.lon,q[0],q[1]);if(d>0.4)continue;const r=Math.abs(rel(bearing(pos.lat,pos.lon,q[0],q[1]),heading));
+    if(q[2]<0?(d>0.2||r>8):(r>14||par(heading,q[2])>25))continue;if(!b||d<b.d)b={d,k:e[0],v:e[1],i:q[3],free:true};}
+  if(b&&!(Date.now()-(LW[b.i]||0)<600000)){LW[b.i]=Date.now();warn('注意。この先、ちかくに、'+limSay(b));}
+  return b;}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const saSay=n=>n.replace(/SA$/,'サービスエリア').replace(/PA$/,'パーキングエリア');
+const kmText=d=>d<10?d.toFixed(1)+'km':Math.round(d)+'km';
+const hmText=s=>{const m=Math.max(1,Math.round(s/60));return m<60?m+'分':Math.floor(m/60)+'時間'+(m%60?m%60+'分':'');};
+function dec6(s){const o=[];let i=0,la=0,lo=0;const rd=()=>{let sh=0,v=0,b;do{b=s.charCodeAt(i++)-63;v|=(b&31)<<sh;sh+=5;}while(b>=32);return v&1?~(v>>1):v>>1;};while(i<s.length){la+=rd();lo+=rd();o.push([la/1e6,lo/1e6]);}return o;}
+// 点から線の1区間まで：離れ(km)・区間の中の割合・左右(-1左 1右)
+function seg(a,b,lat,lon){const k=Math.cos(rad(lat))*111.2,bx=(b[1]-a[1])*k,by=(b[0]-a[0])*111.2,px=(lon-a[1])*k,py=(lat-a[0])*111.2,q=bx*bx+by*by,t=q?Math.max(0,Math.min(1,(px*bx+py*by)/q)):0;
+  return {d:Math.hypot(px-t*bx,py-t*by),t,s:bx*py-by*px>0?-1:1};}
+function ptAt(r,al){let lo=0,hi=r.cum.length-1;while(lo<hi-1){const m=(lo+hi)>>1;if(r.cum[m]<=al)lo=m;else hi=m;}
+  const a=r.pts[lo],b=r.pts[hi],w=r.cum[hi]-r.cum[lo],t=w?Math.max(0,Math.min(1,(al-r.cum[lo])/w)):0;
+  return {i:lo,lat:a[0]+(b[0]-a[0])*t,lon:a[1]+(b[1]-a[1])*t,b:bearing(a[0],a[1],b[0],b[1])};}
+function buildRoute(trip,dest,via){
+  // 3.25：寄る所がある時は、区間が2つ返る。1本の線につなぐ
+  const raw=[],mans=[];let end0=-1;
+  trip.legs.forEach((leg,li)=>{const s=dec6(leg.shape),o=raw.length;for(const q of s)raw.push(q);for(const m of leg.maneuvers||[])if(m.highway)mans.push([o+m.begin_shape_index,o+m.end_shape_index]);if(li>0&&s.length&&o&&distKm(raw[o-1][0],raw[o-1][1],s[0][0],s[0][1])>.1)throw new Error('gap');if(li===0)end0=raw.length-1;});
+  const pts=[raw[0]], map0=[0];
+  for(let i=1;i<raw.length;i++){const l=pts[pts.length-1];if(raw[i][0]!==l[0]||raw[i][1]!==l[1])pts.push(raw[i]);map0[i]=pts.length-1;}
+  if(pts.length<2)return null;
+  const cum=[0];for(let i=1;i<pts.length;i++)cum[i]=cum[i-1]+distKm(pts[i-1][0],pts[i-1][1],pts[i][0],pts[i][1]);
+  const hw=new Uint8Array(pts.length);
+  for(const m of mans)for(let i=map0[m[0]];i<map0[m[1]];i++)hw[i]=1;
+  // 高速と高速の間の短いつなぎ（1.5km まで）も高速として扱う
+  for(let i=0;i<hw.length;){if(hw[i]){i++;continue;}let j=i;while(j<hw.length&&!hw[j])j++;if(i>0&&j<hw.length&&cum[j]-cum[i]<1.5)hw.fill(1,i,j);i=j;}
+  const r={dest,pts,cum,hw,len:cum[cum.length-1],sec:trip.summary.time,al:0,off:0,offN:0,offAt:0,isOff:false,auto:0,hits:null,useHw};
+  const ch=[];for(let i=0;i<pts.length-1;i+=40){const e=Math.min(pts.length-1,i+40);let a=90,b=-90,c=180,d=-180;for(let j=i;j<=e;j++){const q=pts[j];if(q[0]<a)a=q[0];if(q[0]>b)b=q[0];if(q[1]<c)c=q[1];if(q[1]>d)d=q[1];}ch.push([i,e,a-.0095,b+.0095,c-.0125,d+.0125]);}
+  r.ch=ch;if(via&&trip.legs.length>1)r.via={n:via.n,lat:via.lat,lon:via.lon,al:cum[map0[end0]],done:false};return r;}
+// 1つの場所が道の線に近づく所（2回通る道なら2つ）
+function passes(r,la,lo,max){const o=[];for(const c of r.ch){if(la<c[2]||la>c[3]||lo<c[4]||lo>c[5])continue;let m=null;
+    for(let i=c[0];i<c[1];i++){const q=seg(r.pts[i],r.pts[i+1],la,lo);if(!m||q.d<m.off)m={off:q.d,side:q.s,al:r.cum[i]+(r.cum[i+1]-r.cum[i])*q.t,hw:r.hw[i]};}
+    if(!m||m.off>max)continue;const l=o[o.length-1];if(l&&m.al-l.al<3){if(m.off<l.off)o[o.length-1]=m;}else o.push(m);}return o;}
+const segB=(r,al)=>ptAt(r,Math.max(0,Math.min(r.len,al))).b;
+// 入った後、出口から今の道の先へ戻れるか（辰巳PA のように別の線へ出る所は出さない）
+const backOn=(r,a,al)=>(a[6]||[]).some(x=>passes(r,x[0],x[1],0.012).some(m=>m.al>al&&m.al<al+5));
+// 区切りの点では前後の区間のどちらかになるので、30m 手前と先の両方が高速なら高速とみなす
+const nearHw=(r,al)=>[-.03,.03].every(d=>r.hw[ptAt(r,Math.max(0,Math.min(r.len,al+d))).i]);
+function buildHits(r){
+  const h=[];
+  for(const p of places){if(p[2]===0&&p[6]===4)continue;  // サービスエリアは別の一覧から
+    for(const m of passes(r,p[0],p[1],p[2]===0||p[2]===3?0.5:1)){if(m.hw)continue;h.push({p,al:m.al,off:m.off,side:m.side});}}
+  // サービスエリア：道の線が、その入口（本線から分かれる点）を同じ向きに通る時だけ。距離は入口まで
+  for(const a of sas){const g=[];for(const e of a[5]||[])for(const m of passes(r,e[0],e[1],0.006)){if(Math.abs(rel(e[2],segB(r,m.al+.03)))>60&&Math.abs(rel(e[2],segB(r,m.al-.03)))>60)continue;
+      if(e[4]&&!m.hw&&!nearHw(r,m.al))continue;  // 高速の入口は、高速の上を走る時だけ
+      if(!backOn(r,a,m.al))continue;
+      const l=g.find(x=>Math.abs(x.al-m.al)<3);if(!l)g.push({al:m.al,w:e[3]});else if(e[3]<l.w){l.al=m.al;l.w=e[3];}}
+    for(const x of g)h.push({p:[a[0],a[1],0,a[2],0,'',a[4]?4:8,1,[]],al:x.al,off:0,side:-1,sa:true});}
+  h.sort((x,y)=>x.al-y.al);r.hits=h;}
+function routeCands(k){
+  if(!R.hits)return [];
+  const now=new Date(),o=[],g=guide();
+  for(const x of R.hits){if(x.p[2]!==k||x.al<=R.al+0.03||x.al-R.al>100)continue;if(openNow(x.p[5],now)===false||closedRec(x.p))continue;
+    const d=x.al-R.al+x.off,r=rel(bearing(pos.lat,pos.lon,x.p[0],x.p[1]),heading);
+    o.push({p:x.p,d,s:d,r,g:d<0.3?r:g,ahead:true,rt:true,side:x.side,sa:x.sa});}
+  return o.sort((a,b)=>a.d-b.d);}
+// 道の線の少し先への向き
+function guide(){const q=ptAt(R,Math.min(R.len,R.al+0.15)),r=rel(R.off<0.1?bearing(pos.lat,pos.lon,q.lat,q.lon):q.b,heading);return Math.abs(r)<=35?0:r;}
+// 今、道の線のどこにいるか
+function track(){
+  if(!R||!pos)return;
+  let b=null,bc=1e9;
+  for(let i=0;i<R.pts.length-1;i++){const a=R.pts[i];if(Math.abs(a[0]-pos.lat)>.06||Math.abs(a[1]-pos.lon)>.07){if(b)continue;if(i%20)continue;}
+    const q=seg(a,R.pts[i+1],pos.lat,pos.lon),al=R.cum[i]+(R.cum[i+1]-R.cum[i])*q.t;
+    let c=q.d+Math.min(.08,Math.abs(al-R.al)*.01);
+    if(lastSpd>3&&q.d<.3&&Math.abs(rel(bearing(a[0],a[1],R.pts[i+1][0],R.pts[i+1][1]),heading))>100)c+=.06;
+    if(c<bc){bc=c;b={al,d:q.d,m:Math.abs(rel(bearing(a[0],a[1],R.pts[i+1][0],R.pts[i+1][1]),heading))};}}
+  R.off=b.d;
+  // 逆向きに走っている・すぐ横の別の道を走っている：動いた長さで見る（SA の中や位置のふらつきでは出さない）
+  let mv=R.lp?distKm(R.lp[0],R.lp[1],pos.lat,pos.lon):0;R.lp=[pos.lat,pos.lon];
+  // 途切れた後の1点では決めない。サービスエリアの中（中心から500m）では、横・逆向きを数えない
+  if(mv>.3||(b.d<=.35&&R.hits&&R.hits.some(h=>h.sa&&R.al>h.al-.2&&R.al<h.al+2&&b.d>.012&&distKm(pos.lat,pos.lon,h.p[0],h.p[1])<.5))){mv=0;R.rev=R.par=0;}
+  R.rev=lastSpd>1.5&&b.m>120?(R.rev||0)+mv:lastSpd>1.5&&b.m<60?0:R.rev||0;
+  R.par=b.d<=.08?0:lastSpd>1.5?(R.par||0)+mv:R.par||0;
+  const bad=R.rev>.4||R.par>1||(R.isOff&&(b.m>90&&lastSpd>1.5||b.d>.08));
+  if(b.d>.35||bad){if(bad&&!R.isOff)R.offN=3;R.offN++;if(R.offN>=3&&!R.isOff){R.isOff=true;R.offAt=Date.now();target=null;lastSpeak=0;say(R.rev>.4?'道と、反対に走っています。':'道から、外れました。');lastSpeak=Date.now();}}
+  else{if(R.isOff){target=null;lastSpeak=0;R.rev=R.par=0;}R.offN=0;R.isOff=false;R.al=b.al;}
+  if(R.isOff&&!demo&&lastSpd>3&&Date.now()-R.offAt>30000&&Date.now()-lastFetch>120000&&R.auto<5)reroute(true);
+  const v=R.via;if(v&&!v.done&&!R.isOff){  // 3.25：寄る所。通りすぎた時は、だまって消す
+    if(R.al>v.al+.5){v.done=true;drawVia();}
+    else{if(v.al-R.al<.1&&!v.told){v.told=true;say('寄る所に、つきました。');lastSpeak=Date.now();}if(v.al-R.al<.03){v.done=true;drawVia();}}}
+  const e=R.pts[R.pts.length-1];
+  if(!R.isOff&&R.len-R.al<.15&&distKm(pos.lat,pos.lon,e[0],e[1])<.34){const n=R.dest.n;clearRoute();say('行き先に、つきました。');lastSpeak=Date.now();$('rt').dataset.done=n;}
+}
+function drawLine(){
+  if(!R){if(lineL){lineL.remove();lineL=null;}return;}
+  if(lineL&&lineL.r===R&&Math.abs(lineL.al-R.al)<3)return;
+  if(lineL)lineL.remove();
+  const a=ptAt(R,Math.max(0,R.al-6)).i,b=ptAt(R,Math.min(R.len,R.al+12)).i+2,ps=R.pts.slice(a,b);
+  lineL=L.layerGroup([L.polyline(ps,{color:'#fff',weight:17,opacity:.95,interactive:false}),L.polyline(ps,{color:'#2a6fdb',weight:10,opacity:.95,interactive:false})]).addTo(map);lineL.r=R;lineL.al=R.al;
+}
+let viaM=null;
+function drawVia(){try{if(viaM){viaM.remove();viaM=null;}const v=R&&R.via;if(v&&!v.done&&map)viaM=L.marker([v.lat,v.lon],{interactive:false,icon:L.divIcon({className:'',iconSize:[38,38],iconAnchor:[19,19],html:'<div style="width:38px;height:38px;border-radius:50%;background:#2a6fdb;color:#fff;font-size:22px;font-weight:900;display:flex;align-items:center;justify-content:center;border:3px solid #fff;box-sizing:border-box">＋</div>'})}).addTo(map);}catch(e){}}
+function showBar(){const b=$('rt');
+  $('s-d').textContent=R&&!R.isOff?'距離は 道のりの めやす':'距離は直線のめやす';
+  b.classList.toggle('off',!!(R&&R.isOff));
+  if(!R){b.textContent=b.dataset.done?'🏁 つきました　▶ 次の 行き先':'🏁 行き先を 決める';return;}
+  delete b.dataset.done;
+    b.textContent=busy?'🛣 道を さがしています…':R.isOff?(R.rev>.4?'⚠ 反対むき　▶ ひき直す':'⚠ 道から 外れました　▶ ひき直す'):(R.via&&!R.via.done?'➕ 寄る所まで '+kmText(Math.max(0,R.via.al-R.al))+'　':'')+'🏁 あと '+kmText(Math.max(0,R.len-R.al))+'　'+R.dest.n;}
+// 道順の計算でつまずいても、GPS と近くの案内は止めない
+function dropRoute(e){LASTERR='道順 '+String(e&&e.message||e).slice(0,60);R=null;target=null;try{drawLine();}catch(x){}drawVia();say('道の線が、使えなくなりました。もういちど、行き先を決めてください。');}
+function clearRoute(){R=null;target=null;locked=null;drawLine();drawVia();}
+function setRoute(r){delete $('rt').dataset.done;R=r;if(!R.hits)buildHits(R);if(!R.lims)buildLims(R);target=null;locked=null;track();drawVia();}
+// 道順サービスに聞く。戻り：道 または {err:理由}
+async function askRoute(dest,ctl,avoid,via){
+  const from={lat:+pos.lat.toFixed(5),lon:+pos.lon.toFixed(5)};
+  if(lastSpd>3){from.heading=Math.round(heading)%360;from.heading_tolerance=60;}
+  const tr=Object.assign({},CAR);if(!useHw){tr.use_highways=0;tr.use_tolls=0;}
+  const q={locations:via?[from,{lat:via.lat,lon:via.lon,type:'break'},{lat:dest.lat,lon:dest.lon}]:[from,{lat:dest.lat,lon:dest.lon}],costing:'truck',costing_options:{truck:tr},units:'kilometers',directions_type:'maneuvers'};
+  if(avoid&&avoid.length)q.exclude_locations=avoid.slice(0,20).map(p=>({lat:p[0],lon:p[1]}));
+  const ac=ctl||new AbortController(),to=setTimeout(()=>ac.abort(),25000);lastFetch=Date.now();
+  try{const x=await fetch(RURL+'?json='+encodeURIComponent(JSON.stringify(q)),{signal:ac.signal});let j=null;try{j=await x.json();}catch(e){}
+    if(x.ok&&j&&j.trip&&j.trip.legs&&j.trip.legs[0]){if(via&&j.trip.legs.length!==2)return {err:'寄る所を 入れた 道が 出せません。もういちど 選んでください。'};let r;try{r=buildRoute(j.trip,dest,via);}catch(e){return {err:'道順の 返事が 読めません。少し 待って もういちど。'};}if(r&&!(r.len>=0&&r.sec>=0))return {err:'道順の 返事が 読めません。少し 待って もういちど。'};return r&&r.len>.05?r:{err:distKm(from.lat,from.lon,dest.lat,dest.lon)<.3?'行き先は、すぐ ここです。':'道順の 返事が 読めません。少し 待って もういちど。'};}
+    const c=j&&j.error_code;
+    if(c===154)return {err:'遠すぎて 道を 出せません。もっと 近い 所を 選んでください。'};
+    if(x.status===429)return {err:'道順サービスが こんでいます。1分 待って もういちど。'};
+    if(c===171||c===442||c===170)return {err:'車で 行ける 道が 見つかりません。近くの べつの 所を 選んでください。'};
+    return {err:'道順サービスが 動いていません。少し 待って もういちど。'};
+  }catch(e){return {err:e&&e.name==='AbortError'?'返事が 来ません。電波の ある 所で もういちど。':'つながりません。電波の ある 所で もういちど。'};}
+  finally{clearTimeout(to);}}
+// 3.20：出た道に、通れない制限があれば、そこをよけた道を1回だけ聞き直す。よけられた時 r.dodge、残った時 r.bad
+async function askSafe(dest,ctl,via){
+  const r=await askRoute(dest,ctl,null,via);if(r.err||!LIM.length)return r;
+  const b=buildLims(r);if(!b.length)return r;
+  const r2=await askRoute(dest,ctl,b.map(x=>[x.la,x.lo]),via);
+  if(r2.err&&!/見つかりません/.test(r2.err))r.noAsk=1;
+  if(!r2.err){const b2=buildLims(r2);if(b2.length<b.length){r2.dodge=b.length-b2.length;if(b2.length)r2.bad=b2.length;return r2;}}
+  r.bad=b.length;return r;}
+const limWord=r=>{const x=r.lims[0];return limTxt(x)+(r.lims.length>1?' など '+r.lims.length+'か所':'');};
+async function reroute(auto){
+  if(busy||!R||!pos)return;if(!auto&&Date.now()-lastFetch<5000)return;
+  const old=R,keep=useHw;busy=true;showBar();useHw=old.useHw;const wantVia=()=>old.via&&!old.via.done&&!old.viaOff?old.via:null,via=wantVia(),off=!!old.viaOff;let r;try{r=await askSafe(old.dest,undefined,via);}finally{busy=false;useHw=keep;}
+  if(R!==old)return;  // 待つ間に 消された・変えられた
+  if(via!==wantVia()){lastFetch=0;return reroute(auto);}  // 待つ間に、寄る所をやめた・通った。古い返事は捨てて、聞き直す
+  if(r.err){if(off){old.viaOff=false;say('寄る所を、やめられませんでした。'+r.err.replace(/ /g,''));}else if(auto)old.auto++;else say(r.err.replace(/ /g,''));showBar();return;}
+  r.useHw=old.useHw;r.auto=old.auto+(auto?1:0);setRoute(r);say((off?'寄る所を、やめました。':'')+'道を、ひき直しました。'+(r.bad?'注意。この道に、通れない所が、残っています。':''));render();}
+// 行き先の画面
+const norm=s=>s.normalize('NFKC').toLowerCase().replace(/[\s　]/g,'');
+const RK='dmap_recent';
+function recents(){try{const a=JSON.parse(localStorage.getItem(RK)||'[]');return Array.isArray(a)?a.filter(x=>x&&typeof x.n==='string'&&typeof x.lat==='number'&&typeof x.lon==='number'&&isFinite(x.lat)&&isFinite(x.lon)).slice(0,5):[];}catch(e){return [];}}
+function addRecent(d){try{localStorage.setItem(RK,JSON.stringify([d,...recents().filter(x=>x.n!==d.n)].slice(0,5)));}catch(e){}}
+function msg(t,er){$('d-msg').textContent=t;$('d-msg').className=er?'err':'';}
+function item(ic,d,fn){const b=document.createElement('button');b.className='di';const i=document.createElement('b'),s=document.createElement('span'),m=document.createElement('small');i.textContent=ic;s.textContent=d.n;m.textContent=d.m||(pos&&d.lat!=null?kmText(distKm(pos.lat,pos.lon,d.lat,d.lon)):'');b.append(i,s,m);if(d.q){const w=document.createElement('em');s.append(document.createElement('br'),w);w.textContent='…';where(d).then(t=>{w.textContent=t;if(t)d.n=d.n+'（'+t+'）';});}b.onclick=fn||(()=>choose(d));$('d-list').append(b);}
+// 県も市も書いていない名前には、国土地理院に聞いて県と市を付ける
+async function where(d){const ac=new AbortController(),to=setTimeout(()=>ac.abort(),8000);
+  try{if(!muni)muni=await (await fetch('muni.json')).json();const j=await (await fetch('https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat='+d.lat+'&lon='+d.lon,{signal:ac.signal})).json();return (j.results&&muni[String(+j.results.muniCd)])||'';}catch(e){return '';}finally{clearTimeout(to);}}
+// 3.26：行き先の画面でも、キーボードのマイクで話して探せる。話し終わって2秒で、自分で探す
+const DSTMSG='キーボードの 小さな マイク 🎤 を 押して、行き先を 話してください。話し終わって 2秒で、自分で さがします。例：「名古屋駅まで」「マクドナルド」「豊田市 小坂本町」';
+let dstT=null,dstC=false;
+function openDst(f){if(!pos)return;hideHelp();closeCard();clearTimeout(dstT);$('dst').style.display='flex';$('d-q').value='';msg(DSTMSG);home();if(f)$('d-q').focus();}
+function dstWait(){clearTimeout(dstT);searchN++;if(CH){CH.abort();CH=null;}if($('d-list').children.length&&$('rview').style.display!=='flex'){$('d-list').textContent='';msg(DSTMSG);}if(dstC||$('d-q').value.trim().length<2)return;dstT=setTimeout(()=>{if($('dst').style.display==='flex'&&$('rview').style.display!=='flex')search(true);},2000);}
+function home(){$('d-list').textContent='';const nc=Object.keys(REC).filter(k=>REC[k].c!=null&&Date.now()-REC[k].c<CLOSEMS).length;if(nc)item('↩',{n:'「閉まっていた」の 記録を 消す（'+nc+'か所）'},()=>{for(const k of Object.keys(REC)){delete REC[k].c;if(REC[k].t==null)delete REC[k];}saveRec();target=null;say('閉まっていたの記録を、消しました。');home();if(pos)render();});if(R&&R.via&&!R.via.done&&!R.viaOff)item('➖',{n:'寄る所を やめる（'+R.via.n+'）'},()=>{R.viaOff=true;closeDst();lastFetch=0;if(busy)say('寄る所を、やめます。');else reroute(false);render();});if(R)item('✖',{n:'今の 道を 消す'},()=>{clearRoute();closeDst();say('道を、消しました。');render();});recents().forEach(d=>item('🕘',d));}
+function closeDst(){clearTimeout(dstT);searchN++;if(CH){CH.abort();CH=null;}$('d-q').blur();$('dst').style.display='none';}
+async function search(cut){
+  clearTimeout(dstT);if(CH){CH.abort();CH=null;}let q=$('d-q').value.trim();
+  if(cut&&q){const c=heaCut(q);  // 話し言葉（「〜まで行きたい」など）は、名前だけにする。トイレなどの言葉は、話してさがす画面へ渡す
+    if(c.k>=0){const raw=q;closeDst();openHea();$('h-q').value=raw;heaGo();return;}
+    if(norm(c.q).length>=2){q=c.q;$('d-q').value=q;}}
+  const n=++searchN;if(!q){msg('行き先を 入れてください。',true);return;}
+  $('d-q').blur();$('d-list').textContent='';msg('さがしています…');
+  const k=norm(q),own=[];
+  for(const a of sas)if(norm(a[2]).includes(k)||norm(saSay(a[2])).includes(k))own.push({n:a[2]+['','（上り）','（下り）','（内回り）','（外回り）','（東行き）','（西行き）'][a[3]],lat:a[0],lon:a[1]});
+  for(const p of places)if(p[3]&&norm(p[3]).includes(k)&&!own.some(o=>o.n===p[3]&&distKm(o.lat,o.lon,p[0],p[1])<1)){own.push({n:p[3],lat:p[0],lon:p[1]});if(own.length>400)break;}
+  own.forEach(o=>o.s=(norm(o.n)===k?0:norm(o.n).startsWith(k)?1:2)*1e4+distKm(pos.lat,pos.lon,o.lat,o.lon));own.sort((a,b)=>a.s-b.s);
+  // 3.25：住所（国土地理院）と、駅・店・会社の名前（Photon）を、いっしょに聞く。聞くのは、探すたびに1回だけ
+  let geo=[],ph=[],bad=false,pbad=false;const ac=new AbortController(),to=setTimeout(()=>ac.abort(),12000),kd=dig(k);
+  // 行き先がある時は、これから走る道に近い順（寄りやすい順）。無い時は、今いる所から近い順
+  const i0=R&&!R.isOff&&!demo?ptAt(R,R.al).i:-1;
+  const far=o=>{if(i0<0)return distKm(pos.lat,pos.lon,o.lat,o.lon);let b=1e9;for(let i=i0;i<R.pts.length-1;i++){const d=seg(R.pts[i],R.pts[i+1],o.lat,o.lon).d;if(d<b)b=d;}o.off=b;return b;};
+  await Promise.all([(async()=>{try{const x=await fetch(GURL+'?q='+encodeURIComponent(q),{signal:ac.signal});if(!x.ok)throw 0;const j=await x.json();
+    for(const f of j){const gc=(f.geometry&&f.geometry.coordinates)||[],o={n:String(f.properties.title),lat:gc[1],lon:gc[0],ic:'📍'};if(!inJP(o))continue;
+      const t=dig(norm(o.n)),i=t.indexOf(kd);if(i<0)continue;  // 言葉が入っていない住所は、出さない
+      const e=t.slice(i+kd.length),g=/^[都道府県市区]$/.test(e)||(!e&&/[都道府県市区]$/.test(k))?0:/^[町村]$/.test(e)?1:!e&&/[都道府県]/.test(t)?1:/[都道府県]/.test(t)?2:4;
+      const a0=t.slice(0,i);o.c=a0&&!/[都道府県市区町村郡]$/.test(a0)?2:!e||g===0?0:1;
+      if(o.c===0&&a0&&!/[都道府県市区町村]|丁目/.test(k))o.c=1;  // 住所らしくない言葉（駅や店の名前）に、県や市が付いた物は、その通りの名前とはしない  // 前に別の名前が付く物（近鉄名古屋駅など）は、その通りの名前ではない
+      o.s=o.c*1e6+g*2e4+o.n.length*300+far(o);o.q=!/^(北海道|東京都|大阪府|京都府|..県|...県)/.test(o.n);geo.push(o);}
+  }catch(e){bad=true;}})(),(async()=>{try{
+    const x=await fetch(PURL+'?q='+encodeURIComponent(q)+'&limit=12&lat='+pos.lat.toFixed(2)+'&lon='+pos.lon.toFixed(2)+'&bbox=122,24,146,46',{signal:ac.signal});if(!x.ok)throw 0;const j=await x.json();
+    for(const f of j.features||[]){const pr=f.properties||{},cd=(f.geometry&&f.geometry.coordinates)||[],o={n:String(pr.name||''),lat:cd[1],lon:cd[0],ic:'📍'};
+      if(!o.n||!inJP(o)||pr.countrycode!=='JP')continue;
+      const t=norm(o.n);o.c=t===k?0:t.startsWith(k)?1:t.includes(k)?2:-1;if(o.c<0)continue;
+      const ty=(pr.osm_key||'')+'='+(pr.osm_value||''),st=/駅$/.test(k)&&/^railway=(station|halt)$/.test(ty);
+      const pen=st?0:/^highway=(bus_stop|traffic_signals|crossing)|^railway=(stop|platform|yard)|^public_transport=/.test(ty)?3:pr.osm_key==='highway'?5:1;  // 道や信号より、建物や駅を先に
+      o.w=[pr.state,pr.city||pr.county].filter(x=>x&&/[\u3040-\u30ff\u4e00-\u9fff]/.test(x)).join('');o.s=o.c*1e6+pen*1e4+far(o);o.q=!o.w;o.pen=pen;ph.push(o);}
+  }catch(e){pbad=true;}})()]);clearTimeout(to);
+  if(n!==searchN)return;
+  own.forEach(o=>{o.c=o.s<1e4?0:o.s<2e4?1:2;o.s=o.c*1e6+far(o);o.ic='🚩';o.q=true;});
+  // 同じ所（同じ名前で1kmより近い・ちがう名前でも150mより近い）は、1つにまとめる
+  const all=[];for(const o of [...own.slice(0,40),...geo,...ph].sort((a,b)=>a.s-b.s)){const d0=x=>distKm(x.lat,x.lon,o.lat,o.lon);const m=all.find(x=>norm(x.n)===norm(o.n)?d0(x)<1:x.c===o.c&&d0(x)<.15);if(m){if(norm(m.n)===norm(o.n))m.sp=Math.max(m.sp||0,d0(m));continue;}all.push(o);}
+  const show=all.slice(0,6);show.forEach(d=>item(d.ic,{n:d.n+(d.w?'（'+d.w+'）':''),lat:d.lat,lon:d.lon,q:d.q,m:d.off!=null?(d.off<.1?'道ぞい':'道から '+kmText(d.off)):''}));
+  const c=$('d-list').children.length;$('d-list').scrollTop=0;
+  const both=bad&&pbad;if(!c){msg(bad||pbad?'検索に つながりません。電波の ある 所で もういちど。':'見つかりません。市や 町の 名前から 入れてください。',true);return;}
+  msg(both?'検索に つながりません。手元の 名前だけ 出しています。':bad?'住所の 検索に つながりません。名前と 手元の 分だけ 出しています。':pbad?'名前の 検索に つながりません。住所と 手元の 名前だけ 出しています。':'行き先を 選んでください。',bad||pbad);
+  if(bad||pbad)return;  // 片方でも聞けなかった時は、自分では決めない
+  // 名前がその通りの所が1つだけの時は、押さなくても道を出す（決めるのは「この道で行く」を押した時）
+  const top=all[0];if(top.c===0&&!all.slice(1).some(o=>o.c===0)&&!(top.pen>1)&&!(top.sp>.3)&&!stale()&&norm($('d-q').value)===norm(q)){const d={n:top.n+(top.w?'（'+top.w+'）':''),lat:top.lat,lon:top.lon};
+    if(top.q&&!top.w){const w=await Promise.race([where(top),new Promise(r=>setTimeout(()=>r(''),3000))]);if(n!==searchN)return;if(w)d.n+='（'+w+'）';}
+    choose(d);}  // 行き先がある時は「寄る所」として道を出す。行き先の入れかえは、次の画面のボタンで選べる
+}
+let VIEWD=null;
+async function choose(d,plain){
+  // 3.25：今の行き先がある時は、選んだ所を「寄る所」にして、元の行き先までの道を出す（plain の時は、行き先を入れかえる）
+  if(!inJP(d)){msg('その 場所は 使えません。べつの 所を 選んでください。',true);return;}
+  if(stale()){msg('📍 位置が とどいていません。位置が 戻ってから、もういちど 選んでください。',true);return;}  // 古い位置からの道は出さない
+  if(!plain&&R&&!demo&&distKm(d.lat,d.lon,R.dest.lat,R.dest.lon)<.03){msg('そこは、今の 行き先です。',true);return;}
+  const via=!plain&&R&&!demo?d:null,dest=via?R.dest:d,key=d.lat+','+d.lon+useHw+(via?'v':'');
+  if(CH&&CH.k===key)return;  // 同じ所の連打は1回だけ聞く
+  if(CH)CH.abort();const my=CH=new AbortController(),n=++searchN;my.k=key;  // 後から選んだ方を使う
+  msg('「'+d.n+'」'+(via?'に 寄る':'までの')+' 道を さがしています…');say('道を、さがしています。');const r=await askSafe(dest,my,via);if(CH===my)CH=null;
+  if(n!==searchN||$('dst').style.display==='none')return;
+  if(!r.err&&stale()){msg('📍 位置が とどいていません。位置が 戻ってから、もういちど 選んでください。',true);return;}
+  if(r.err){msg(r.err,true);say(r.err.replace(/ /g,''));return;}
+  const vw=$('v-w');vw.className=!LIM.length?'y':r.bad?'r':r.dodge?'y':'g';
+  vw.textContent=!LIM.length?'⚠ 高さ・幅の 制限の データが 読めていません。標識を 見てください。':r.bad?'⛔ この道に 大型が 通れない 所が あります（'+limWord(r)+'）。'+(r.noAsk?'よける 道を 聞けませんでした。もういちど 選んでください。':'よける 道が 見つかりません。'):r.dodge?'⚠ 通れない 所（'+r.dodge+'か所）を よけた 道です。':'✅ 地図に ある 高さ・幅の 制限は、この道に ありません。';
+  msg('');VIEW=r;VIEWD=d;$('v-t').textContent=via?'➕ '+d.n+' に 寄って、'+dest.n+' まで':d.n+' まで';$('v-ok').textContent=via?'➡ 寄って 行く':'➡ この 道で 行く';$('v-alt').style.display=via?'':'none';$('v-alt').textContent='🏁 寄らずに、ここを 行き先に する';$('v-d').textContent=kmText(r.len)+'　約'+hmText(r.sec);$('rview').style.display='flex';
+  if(!vmap){vmap=L.map('v-map',{zoomControl:false,attributionControl:false});L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',{maxZoom:18,minZoom:5}).addTo(vmap);vline=L.layerGroup().addTo(vmap);}
+  vmap.invalidateSize({animate:false});vline.clearLayers();
+  const pl=L.polyline(r.pts,{color:'#2a6fdb',weight:6});L.polyline(r.pts,{color:'#fff',weight:10}).addTo(vline);pl.addTo(vline);
+  const mk=(p,t)=>L.marker(p,{interactive:false,icon:L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],html:'<div style="width:34px;height:34px;border-radius:50%;background:#2f3e5c;color:#fff;font-size:18px;font-weight:900;display:flex;align-items:center;justify-content:center;border:3px solid #fff;box-sizing:border-box">'+t+'</div>'})}).addTo(vline);
+  mk(r.pts[0],'A');if(r.via)mk([r.via.lat,r.via.lon],'＋');mk(r.pts[r.pts.length-1],'B');vmap.fitBounds(pl.getBounds(),{padding:[30,30],animate:false});
+}
+$('rt').onclick=()=>{if(R&&R.isOff&&!busy){reroute(false);return;}openDst(true);};
+$('d-x').onclick=()=>{closeDst();};$('d-form').onsubmit=e=>{e.preventDefault();if(dstC){$('d-q').blur();setTimeout(()=>{if($('dst').style.display==='flex')search(true);},80);return;}search(true);};
+$('d-q').addEventListener('compositionstart',()=>{dstC=true;clearTimeout(dstT);});$('d-q').addEventListener('compositionend',()=>{dstC=false;dstWait();});$('d-q').addEventListener('input',dstWait);
+const setHw=v=>{useHw=v;$('d-h1').classList.toggle('on',v);$('d-h0').classList.toggle('on',!v);};
+$('d-h1').onclick=()=>setHw(true);$('d-h0').onclick=()=>setHw(false);
+$('v-x').onclick=()=>{$('rview').style.display='none';VIEW=null;msg('行き先を 選んでください。');};
+$('v-alt').onclick=()=>{const d=VIEWD;if(!d)return;$('rview').style.display='none';VIEW=null;choose(d,true);};
+$('v-ok').onclick=()=>{const r=VIEW;if(!r)return;VIEW=null;$('rview').style.display='none';closeDst();addRecent({n:r.dest.n,lat:r.dest.lat,lon:r.dest.lon});setRoute(r);
+  const l0=pos&&R?pick():[],c=l0[0]||null;if(c){target=pid(c.p);pend=false;spoken={n:1};if(c.d<=5)spoken.f=1;if(c.d<=2)spoken.a=1;if(c.d<=.5)spoken.b=1;}
+  say((r.via?r.via.n+'に寄って、':'')+r.dest.n+'まで、'+distSay(r.len)+'。'+(r.bad?'注意。この道に、大型が通れない所が、あります。':r.dodge?'通れない所を、よけた道です。':'')+(sas.length?'':'サービスエリアの一覧が、読めていません。')+(c?sentence(c,false,altOf(l0)):''));toldAt=Date.now();toldMs=holdUntil=0;holdUntil=Date.now()+9000;toldMs=12000;render();};
+// ===== 3.23：押して話すだけ。iPhone のキーボードのマイクで字にして、近い所か行き先を探す（3.22 の聞き取りの部品は使わない） =====
+let heaAt=0,heaT=null,heaN=0,heaC=false,heaRun='',heaLast='',heaLastAt=0;
+const stale=()=>isStale||$('ui').classList.contains('stale');
+const HSTALE='<b>📍 位置が とどいていません。</b><br>位置が 戻ってから、もういちど 話してください。';
+const heaOn=()=>$('hea').style.display==='flex'&&Date.now()-heaAt<30000;  // 開いたまま走っても、30秒で案内に戻る
+const HEAMSG='<b>キーボードの 小さな マイク 🎤 を 押して、話してください。</b><br>話し終わって 2秒で、自分で さがします。<br>「この近くに トイレ ありますか」<br>「名古屋駅の トイレ」<br>「豊田市 小坂本町」（行き先）';
+const hm=t=>{$('h-m').innerHTML=t;};
+function openHea(){if(!pos)return;hideHelp();closeCard();$('hea').style.display='flex';heaAt=Date.now();heaRun='';$('h-q').value='';$('h-l').textContent='';hm(HEAMSG);$('h-q').focus();}
+function closeHea(){heaN++;heaRun='';clearTimeout(heaT);$('h-q').blur();$('hea').style.display='none';}
+// 話し終わって約2秒たったら、自分で探す。字を変えたら、前の答えは捨てる。変換の途中は待つ
+function heaWait(){heaAt=Date.now();clearTimeout(heaT);heaN++;heaRun=heaLast='';$('h-l').textContent='';hm($('h-q').value.trim()?'話し終わって 2秒で、自分で さがします。<br>すぐ さがす 時は「さがす」を 押してください。':HEAMSG);if(heaC||$('h-q').value.trim().length<2)return;heaT=setTimeout(heaGo,2000);}
+const HK=[/トイレ|といれ|お?手洗い?|おてあらい|化粧室|便所|toilet|wc/i,/お?風呂|おふろ|ふろ|温泉|おんせん|銭湯|せんとう|サウナ|シャワー|入浴/,/コインランドリー|こいんらんどりー|ランドリー|らんどりー|洗濯|せんたく/,/ガソリンスタンド|がそりんすたんど|ガソリン|がそりん|スタンド|すたんど|給油所?|きゅうゆ|軽油|けいゆ/];
+const HV='(?:寄りたいです|寄りたい|よりたい|寄って|寄る|行こう|向かう|探して|さがして|検索して|検索|見つけて|教えて|お願いします|お願い|ありますか|あります|あるか|ある|行きたいです|行きたい|いきたい|行って|いって|行く|向かって|案内して|案内|どこですか|どこ|ください|ほしい|です)';
+const HFILL=/^(えーっと|えーと|えっと|えー|あのー?|すみません|ねえ|ちょっと|今から|いまから|今すぐ|いますぐ|急いで|早く|もよりの?|最寄りの?)+/;
+const HNOT=/^(この|ここ|今いる|今の|いまいる|近く|近い|近場|ちかく|ちかい|一番近|いちばん近|一番ちか|いちばんちか|次の|つぎの|すぐ|どこ|大型|トラック|開いて|空いて|あいて|24時間|その|そこ|私|俺|僕|行き|いき)/;
+// 言葉を分ける：k 種類（-1 無し）、pl 場所の名前、q 行き先として探す言葉
+function heaCut(raw){
+  let t=String(raw).normalize('NFKC').replace(/[\s、。,.?!「」]/g,'');
+  const hit=s=>HK.some(re=>re.test(s));
+  // 言い直しは、後の方を使う。「いや」などの短い言葉は、前と後ろの両方に種類の言葉がある時だけ
+  const n1=t.match(/^(.*)(?:じゃなくて|ではなくて|じゃなく|ではなく)(.+)$/),n2=t.match(/^(.*)(?:いや|ちがう|違う|やっぱり|やっぱ)(.+)$/);
+  if(n1&&(hit(n1[2])||!hit(t)))t=n1[2];else if(n2&&hit(n2[1])&&hit(n2[2]))t=n2[2];
+  t=t.replace(HFILL,'').replace(/(んですけど|んですが|んだけど|のですが|ですけど|だけど|けど)$/,'');  // 3.25：話し言葉の終わり
+  const tail=new RegExp('(まで|へ|にも|に|を|は|が|も|って)?'+HV+'+$');
+  let q=t;for(let i=0;i<3;i++)q=q.replace(tail,'');q=q.replace(/(まで|へ|にも|に|を|は|が)$/,'');
+  // 名前の中に「温泉」などが入っている行き先（駅・住所・道の駅の名前）は、行き先として探す
+  const KA=HK.map(r=>r.source).join('|'),headK=new RegExp('^('+KA+')(は|を|が|なら)','i').test(t),tailK=new RegExp('の('+KA+')$','i').test(q);  // 「トイレは 名古屋駅」「〜の トイレ」は、行き先ではない
+  const dest=!headK&&!tailK&&/((?<!道の)駅|市|町|村|丁目|番地|サービスエリア|パーキングエリア|SA|PA|インター|IC|空港|港)$/i.test(q)||(!headK&&!tailK&&/^道の駅.{2,}/.test(q)&&!/^道の駅(の|で|に|から|付近|周辺|あたり)/.test(q));
+  let k=-1,m=null;const tk=dest?null:q.match(new RegExp('の('+KA+')$','i'));
+  if(tk){k=HK.findIndex(re=>re.test(tk[1]));m={0:tk[1],index:t.lastIndexOf(tk[0])+1};}  // 「下呂温泉駅の トイレ」は、最後の言葉（トイレ）が種類
+  else if(!dest)for(let i=0;i<4;i++){const x=t.match(HK[i]);if(x&&(!m||x.index<m.index)){m=x;k=i;}}
+  // 3.25：「〜温泉ホテル」「〜温泉病院」のように、種類の言葉のすぐ後ろに名前が続く時は、行き先の名前
+  if(k>=0&&!tk&&m&&m.index>0&&/^(ホテル|旅館|病院|センター|会館|公園|プラザ|ランド|パーク|ビル|通り|街道|口|前|店|館|荘|郷|町|村)/.test(t.slice(m.index+m[0].length)))k=-1;
+  if(k<0){q=q.replace(/^((この|その)?(近く|ちかく|辺|へん|あたり)|ここ|いちばん近い|一番近い|近い)(に|の|で|から)?/,'');return {k,pl:'',q};}
+  const pre=t.slice(0,m.index),post=t.slice(m.index+m[0].length);
+  let pl=HNOT.test(pre)?'':pre.replace(/(の|で|に|から)?(近く|ちかく|付近|周辺|そば|あたり|辺り?)?(に|の|で|にある|から)?(いちばん|一番|すぐ)?(近い|ちかい)?(次の|公衆)?$/,'').replace(/(の|で|にある|に)$/,'');
+  if(norm(pl).length<2){pl='';  // 「トイレを 名古屋駅で 探して」のように、場所が後ろにある時
+    const x=post.match(new RegExp('^(?:を|は|が|って|なら)?(.{2,}?)(?:の?(?:近く|付近|周辺|あたり|そば))?(?:で|にある|に)'+HV+'*$'));if(x&&!HNOT.test(x[1]))pl=x[1];
+    else{const y=post.replace(new RegExp(HV+'+$'),'').match(/^(?:は|なら)(.{2,}?)(?:で|に)?$/);if(y&&!HNOT.test(y[1]))pl=y[1];}}
+  return {k,pl,q:''};}
+// 場所の名前から、その場所を探す。名前がその通りの物だけ使う（似た名前の、ちがう所を出さない）。
+// 返すのは近い順の一覧（同じ所は1つにまとめる）。無ければ []、つながらなければ undefined
+async function heaPlace(q){
+  const k=norm(q),o=[];if(k.length<2)return [];
+  for(const a of sas)if(norm(a[2]).includes(k)||norm(saSay(a[2])).includes(k))o.push({n:a[2],lat:a[0],lon:a[1]});
+  if(/道の駅/.test(q))for(const p of places)if(p[3]&&norm(p[3]).includes(k))o.push({n:p[3],lat:p[0],lon:p[1]});
+  if(!o.length){const ac=new AbortController(),to=setTimeout(()=>ac.abort(),12000);
+    try{const x=await fetch(GURL+'?q='+encodeURIComponent(q),{signal:ac.signal});if(!x.ok)throw 0;
+      for(const f of await x.json()){const n=String(f.properties.title),t=norm(n),i=t.indexOf(k),lat=+f.geometry.coordinates[1],lon=+f.geometry.coordinates[0];if(i<0||!isFinite(lat)||!isFinite(lon))continue;
+        const a=t.slice(0,i),e=t.slice(i+k.length);  // 前は県や市の名前だけ、後ろは「市」「町」や丁目だけを許す
+        if((a&&!/[都道府県市区町村郡]$/.test(a))||(e&&!/^([都道府県市区町村]|[一二三四五六七八九十\d]+丁目)$/.test(e)))continue;o.push({n,lat,lon});}
+    }catch(e){return undefined;}finally{clearTimeout(to);}}
+  const near=x=>distKm(pos.lat,pos.lon,x.lat,x.lon),u=[];
+  for(const x of o.sort((a,b)=>near(a)-near(b)))if(!u.some(y=>x.n===y.n&&distKm(x.lat,x.lon,y.lat,y.lon)<5))u.push(x);  // 同じ名前で近い物だけ、1つにまとめる。名前が違えば、近くても別の候補
+  return u.slice(0,4);}
+// 一覧のボタン。大型の可否・前の道の狭さ・営業時間は、案内の画面と同じ札で出す
+const heaBtn=(c,sub)=>{const b=document.createElement('button');b.className='di';const i=document.createElement('b'),s=document.createElement('span'),e=document.createElement('div'),m=document.createElement('small');
+  i.textContent=ICON[c.p[2]];s.className='t';s.textContent=nameOf(c.p)||typeWord(c.p);e.className='tg';e.innerHTML=truckTag(c.p)+hoursTag(c.p);s.append(e);m.textContent=sub;b.append(i,s,m);
+  b.onclick=()=>{closeHea();openCard(c);};$('h-l').append(b);};
+// pos：今の場所を使った答えか。位置が古くなったら言わない。とじた後・字を変えた後も言わない
+function heaSay(t,usePos){heaAt=Date.now();const n=heaN,ok=()=>n===heaN&&!(usePos&&stale());setTimeout(()=>{if(!ok())return;say(t,false,{ok,re:true});toldAt=Date.now();toldMs=Math.max(8000,(typeof t==='string'?t.length:45)*160+1500);},600);}
+// 決まった場所の近くを出す
+function heaAround(at,k,w){
+  $('h-l').textContent='';if(stale()){hm(HSTALE);return;}const now=new Date(),l=[];
+  for(const p of places){if(p[2]!==k||Math.abs(p[0]-at.lat)>.1||Math.abs(p[1]-at.lon)>.12||openNow(p[5],now)===false||closedRec(p))continue;const d=distKm(at.lat,at.lon,p[0],p[1]);if(d<=10)l.push({p,d});}
+  l.sort((a,b)=>a.d-b.d);
+  if(!l.length){hm('<b>'+esc(at.n)+'</b> の 近くに、'+KIND[k]+'の データが ありません。');heaSay('その近くに、'+KIND[k]+'のデータが、ありません。');return;}
+  const far=distKm(pos.lat,pos.lon,at.lat,at.lon);
+  hm('<b>'+esc(at.n)+'</b>（'+(w?esc(w)+'・':'')+'ここから '+kmText(far)+'）の 近くの '+KIND[k]+'<br>行きたい 所を 押してください。');
+  for(const x of l.slice(0,3)){const r=rel(bearing(pos.lat,pos.lon,x.p[0],x.p[1]),heading);heaBtn({p:x.p,d:distKm(pos.lat,pos.lon,x.p[0],x.p[1]),r,ahead:Math.abs(r)<=100},'そこから '+distShort(x.d));}
+  const c=l[0];heaSay((w?w.replace(/ /g,'')+'の、':'')+at.n+'の近くです。ここから、'+distSay(far)+'の所です。そこから、'+distSay(c.d)+'に、'+typeSay(c.p)+'。'+truckSay(c.p,false)+hoursSay(c.p,false));}
+async function heaGo(){
+  clearTimeout(heaT);if($('hea').style.display!=='flex')return;const raw=$('h-q').value.trim();if(!raw||raw===heaRun||(raw===heaLast&&Date.now()-heaLastAt<2000))return;  // 同じ言葉を続けて押しても、1回だけ探す
+  heaRun=raw;const n=++heaN;try{await heaDo(raw,n);}finally{if(n===heaN){heaRun='';heaLast=raw;heaLastAt=Date.now();}}}
+async function heaDo(raw,n){
+  heaAt=Date.now();$('h-q').blur();$('h-l').textContent='';
+  if(!places.length){hm('データを 読み込み中です。少し 待って、もういちど。');return;}
+  const {k,pl,q}=heaCut(raw);
+  if(k<0){
+    if(norm(q).length<2||!/[\p{L}\p{N}]/u.test(q)){hm('「'+esc(raw)+'」は 分かりませんでした。<br>'+HEAMSG);heaSay('すみません、分かりませんでした。トイレ、お風呂、または、行き先の名前を、話してください。');return;}
+    closeHea();openDst();$('d-q').value=q;
+    // 「道の駅」「サービスエリア」だけの時は、近い順に出す
+    const g=/^道の駅$/.test(q)?'道の駅':/^(サービスエリア|SA)$/i.test(q)?'SA':/^(パーキングエリア|PA)$/i.test(q)?'PA':'';
+    if(g&&stale()){closeDst();$('hea').style.display='flex';heaAt=Date.now();hm(HSTALE);return;}
+    if(g){const o=[];if(g==='道の駅'){for(const p of places)if(p[3]&&p[3].includes(g)&&!o.some(x=>x.n===p[3]))o.push({n:p[3],lat:p[0],lon:p[1]});}
+      else for(const a of sas)if(a[2].endsWith(g))o.push({n:a[2]+['','（上り）','（下り）','（内回り）','（外回り）','（東行き）','（西行き）'][a[3]],lat:a[0],lon:a[1]});
+      o.sort((a,b)=>distKm(pos.lat,pos.lon,a.lat,a.lon)-distKm(pos.lat,pos.lon,b.lat,b.lon));$('d-list').textContent='';o.slice(0,6).forEach(d=>item('🚩',d));
+      msg(o.length?'近い 順です。行き先を 選んでください。':'データを 読めていません。もういちど。',!o.length);say(()=>stale()?'':o.length?'近い順に、出しました。行き先を、選んでください。':'データを、読めていません。もういちど、お願いします。');return;}
+    say('行き先を、さがします。');search();return;}
+  // 位置が古い時は、距離や向きを答えない（位置が戻ってから）
+  if(stale()){hm(HSTALE);return;}
+  let note='',at=null;
+  if(pl){hm('「'+esc(pl)+'」を さがしています…');const ats=await heaPlace(pl);if(n!==heaN)return;if(stale()){hm(HSTALE);return;}  // 探している間に位置が古くなった時
+    if(!ats)note='場所の 検索に つながりません。';
+    else if(!ats.length)note='「'+pl+'」の 場所は 分かりませんでした。';
+    else if(ats.length>1){  // 同じ名前の所がいくつもある時は、選んでもらう
+      const one=false;
+      hm(one?'<b>「'+esc(pl)+'」は ここから 遠い 所です。</b><br>ここで よければ、押してください。':'<b>「'+esc(pl)+'」は いくつか あります。</b><br>どれですか。押してください。');
+      for(const a of ats){const b=document.createElement('button');b.className='di';const i=document.createElement('b'),s=document.createElement('span'),w=document.createElement('em'),m=document.createElement('small');
+        i.textContent='📍';s.className='t';s.textContent=a.n;s.append(document.createElement('br'),w);w.textContent='…';where(a).then(t=>{w.textContent=t;});m.textContent=kmText(distKm(pos.lat,pos.lon,a.lat,a.lon));b.append(i,s,m);
+        b.onclick=()=>{heaAt=Date.now();heaN++;heaAround(a,k);};$('h-l').append(b);}
+      heaSay(one?'ここから、'+distSay(distKm(pos.lat,pos.lon,ats[0].lat,ats[0].lon))+'の所が、見つかりました。よければ、画面で、押してください。':'同じ名前の所が、いくつかあります。画面で、選んでください。');return;}
+    else at=ats[0];}
+  if(at){let w='';  // 遠い所（50km より先）は、県と市の名前も調べて、画面と声で伝える（ちがう所を、だまって出さない）
+    if(distKm(pos.lat,pos.lon,at.lat,at.lon)>50){w=await Promise.race([where(at),new Promise(r=>setTimeout(()=>r(''),3000))]);if(n!==heaN)return;}
+    heaAround(at,k,w);return;}
+  // 今いる所の近く。行き先がある時も、まず近い所を出し、道の先の所は別に出す。
+  // 3.24：答えを待つ間に車が進んでも合うように、言う直前に一覧と文を作り直す
+  const near=()=>{$('h-l').textContent='';if(stale()){hm(HSTALE);return '';}
+    const l=nearCands(k).sort((a,b)=>a.d-b.d).slice(0,3),r0=R&&!R.isOff?routeCands(k)[0]:null,rc=r0&&!l.some(x=>pid(x.p)===pid(r0.p))?r0:null;
+    if(!l.length&&!rc){hm(esc(note)+' 近くに '+KIND[k]+'の データが ありません。');return 'ちかくに、'+KIND[k]+'のデータが、ありません。';}
+    hm((note?esc(note)+'<br>':'')+'<b>今 いる 所の 近くの '+KIND[k]+'</b><br>行きたい 所を 押してください。');
+    for(const x of l)heaBtn(x,distShort(x.d));
+    if(rc)heaBtn(rc,'🛣 道の先 '+distShort(rc.d));
+    return (note?note.replace(/ /g,'')+'今いる所の、近くです。':'')+(l[0]?sentence(l[0]):'')+(rc?'この道の先では、'+distSay(rc.d)+'に、あります。':'');};
+  if(near())heaSay(()=>n===heaN&&$('hea').style.display==='flex'?near():'',true);}
+$('mic').onclick=openHea;$('h-x').onclick=()=>{closeHea();render();};$('h-form').onsubmit=e=>{e.preventDefault();if(!heaC){heaGo();return;}
+  $('h-q').blur();setTimeout(()=>{if($('hea').style.display!=='flex')return;if(heaC){hm('<b>字を 決めてから</b>、もういちど「さがす」を 押してください。');return;}heaGo();},80);};  // 変換の途中は、字を決めてから探す
+$('h-q').addEventListener('compositionstart',()=>{heaC=true;clearTimeout(heaT);});$('h-q').addEventListener('compositionend',()=>{heaC=false;heaWait();});$('h-q').addEventListener('input',heaWait);
+let saN=0;
+function loadSa(){fetch('sa.json').then(r=>r.json()).then(d=>{sas=d;if(R){buildHits(R);if(pos)render();}}).catch(()=>{if(++saN<4)setTimeout(loadSa,5000);});}
+loadSa();loadLim();
+$('next').onclick=e=>{if(e.target.closest('.alt')&&curAlt)openCard(curAlt);};
+initMap();
+let rzT=null;addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(fixSize()&&pos)render();},200);});
+fetch('data.json').then(r=>r.json()).then(d=>{places=d;if(R)buildHits(R);if(pos)render();if(/[?&]demo/.test(location.search))begin(true);}).catch(()=>{$('top').textContent='データを 読めません';$('hint').textContent='データを 読めません。電波の ある所で もういちど';STEP='データ無し';$('hint').style.color='#a32d2d';});
+</script>
+</body></html>
