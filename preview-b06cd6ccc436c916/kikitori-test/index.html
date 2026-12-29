@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>聞き取りの試し</title>
+<style>
+body{margin:0;background:#fff7ec;color:#2f3e5c;font-family:-apple-system,"Hiragino Maru Gothic ProN",sans-serif;font-weight:800;text-align:center;padding:14px;line-height:1.5}
+h1{font-size:24px;margin:6px 0}#msg{font-size:24px;min-height:110px;display:flex;align-items:center;justify-content:center;background:#fff;border:3px solid #f7c59f;border-radius:20px;padding:10px;margin:10px 0}
+#msg.on{background:#a32d2d;color:#fff;border-color:#a32d2d}
+button{width:100%;min-height:84px;border:0;border-radius:24px;background:#2a6fdb;color:#fff;font:inherit;font-size:26px;margin:6px 0}
+button:disabled{opacity:.4}#copy{background:#ff8a5c;display:none}
+#res{font-size:22px;margin:8px 0}.s{font-size:14px;font-weight:600;color:#6b5a48}
+textarea{width:100%;box-sizing:border-box;height:130px;font-size:12px;display:none}
+</style></head><body>
+<h1>🎤 聞き取りの試し</h1>
+<div class="s">車を 止めて 使ってください。4回 押して、毎回「トイレ」と 言います。</div>
+<div id="msg">下の 青い ボタンを 押してください</div>
+<button id="b">① を 始める</button>
+<div id="res"></div>
+<button id="copy">結果を コピー</button>
+<textarea id="t" readonly></textarea>
+<div class="s">声は、聞き取りのために Apple に 送られます。結果は この 画面だけに 出ます。</div>
+<script>
+const $=i=>document.getElementById(i),SR=window.SpeechRecognition||window.webkitSpeechRecognition,N=['①','②','③','④'];
+const NAME=['声なしで聞く','声なしで聞く・2回目','3.22と同じ聞き方','言い終わってから聞く'];
+let n=0,busy=false,out=[];
+const msg=(h,on)=>{$('msg').innerHTML=h;$('msg').classList.toggle('on',!!on);};
+let U=null;
+function speak(t,end){let d=false;const f=w=>{if(!d){d=true;end(w);}};try{U=new SpeechSynthesisUtterance(t);U.lang='ja-JP';U.onend=()=>f('end');U.onerror=e=>f('error:'+(e&&e.error));speechSynthesis.speak(U);}catch(e){f('throw');}setTimeout(()=>f('no-end'),7000);}
+function listen(k,how,done){
+  const t0=Date.now(),ev=[],L=x=>ev.push((Date.now()-t0)+' '+x);let tx='',err='',fin=false,r,t1,t2;
+  const end=w=>{if(fin)return;fin=true;clearTimeout(t1);clearTimeout(t2);L('finish:'+w);done({k,how,tx,err,ev});};
+  try{r=new SR();r.lang='ja-JP';r.continuous=false;r.interimResults=how!=='322';if(how==='322')r.maxAlternatives=3;
+    for(const e of ['start','audiostart','soundstart','speechstart','speechend','soundend','audioend','nomatch'])r['on'+e]=()=>L(e);
+    r.onresult=e=>{let s='';for(let i=0;i<e.results.length;i++)s+=e.results[i][0].transcript;const f=e.results[e.results.length-1].isFinal;if(s)tx=s;L('result('+(f?'final':'interim')+')'+s);if(fin)L('LATE');};
+    r.onerror=e=>{err=String(e&&e.error||'?');L('error:'+err+(e&&e.message?' '+e.message:''));};
+    r.onend=()=>{L('end');setTimeout(()=>end('end'),400);};
+    r.start();L('called');msg('「トイレ」と<br>言ってください',true);
+    t1=setTimeout(()=>{L('stop()');try{r.stop();}catch(e){}},9000);t2=setTimeout(()=>{try{r.abort();}catch(e){}end('timeout');},12000);
+  }catch(e){err='throw '+e;L(err);end('throw');}
+}
+function done(o){
+  out.push(o);const ok=/トイレ|といれ/.test(o.tx);o.ok=ok?'○':o.tx?'△':'×';n++;busy=false;
+  $('res').textContent=out.map((x,i)=>N[i]+x.ok).join('　');
+  msg(N[n-1]+' は '+o.ok+'<br>'+(o.tx?'「'+o.tx.replace(/[<>&]/g,'')+'」':'言葉が 届きませんでした'));
+  if(n<4){$('b').textContent=N[n]+' を 始める';$('b').disabled=false;}else{$('b').style.display='none';msg('終わりました。<br>「結果を コピー」を 押して、<br>会話に 貼ってください');$('copy').style.display='block';$('t').value=text();}
+}
+const text=()=>'聞き取りの試し '+out.map((x,i)=>N[i]+x.ok).join(' ')+'\n'+navigator.userAgent+'\nホーム画面から:'+(navigator.standalone===true)+'\n'+out.map((x,i)=>N[i]+NAME[i]+' 言葉「'+x.tx+'」 エラー['+x.err+']\n  '+x.ev.join(' / ')).join('\n');
+$('b').onclick=()=>{
+  if(busy||n>3)return;if(!SR){msg('この 画面では 聞き取りが 使えません。<br>Safari で 開いてください');return;}
+  busy=true;$('b').disabled=true;
+  if(n<2)listen(n,'plain',done);
+  else if(n===2){  // 3.22 と同じ：声の途中で止めて、すぐ聞く
+    speak('これは、テストの声です。途中で止めて、すぐに聞きます。',()=>{});
+    msg('声が 出ます。そのまま お待ちください');
+    $('b').disabled=false;$('b').textContent='声の 途中で ここを 押す';busy=true;
+    const h=$('b').onclick;$('b').onclick=()=>{$('b').onclick=h;$('b').disabled=true;const sp=speechSynthesis.speaking;speechSynthesis.cancel();listen(2,'322',o=>{o.ev.unshift('speaking='+sp);done(o);});};
+  }else{msg('声の 後に 言ってください');speak('トイレと、言ってください。',w=>listen(3,'after',o=>{o.ev.unshift('voice='+w);done(o);}));}
+};
+$('copy').onclick=async()=>{const s=text();$('t').style.display='block';$('t').value=s;let ok=false;try{await navigator.clipboard.writeText(s);ok=true;}catch(e){try{$('t').focus();$('t').select();ok=document.execCommand('copy');}catch(_){}}
+  msg(ok?'コピーしました。<br>会話に 貼ってください':'下の 字を 長く 押して<br>コピーしてください');};
+if(!SR)msg('この 画面では 聞き取りが 使えません。<br>Safari で 開いてください');
+</script></body></html>
